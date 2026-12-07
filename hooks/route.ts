@@ -1,7 +1,7 @@
 // Break-even routing: price a `nibble:worker` here and as a worker, start it on the cheapest model,
 // and warn (never refuse) when doing the work here would have been cheaper.
 import { atom, update } from 'claude-code'
-import type { On, TurnUsage } from 'claude-code'
+import type { On } from 'claude-code'
 
 import { loadRuns, saveRun, startupCost } from './cost'
 import type { Run } from './cost'
@@ -55,12 +55,10 @@ export function plan(prompt: string, parentModel: string, runs: readonly Run[]):
   return { family, estimate, here, there, line }
 }
 
-// limit: counts cache reads as full-price tokens, as the 50k first guess was measured; split them once the receipt prices cache.
-const total = (u: TurnUsage) => u.input_tokens + u.output_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens
 
 export function route(on: On) {
   // limit: kept in module memory, so a plugin reload mid-run drops that run's numbers; move to $.state if that shows up.
-  const runs = new Map<string, { plan: Plan; tokens: number; what: string }>()
+  const runs = new Map<string, { plan: Plan; what: string }>()
 
   on('agent.spawn', { subagentType: WORKER }, async ($, e, next) => {
     if (e.fork || e.resume || e.workflow) return next(e)
@@ -77,7 +75,7 @@ export function route(on: On) {
       // no notes or map: the worker starts with the task alone
     }
     const r = await next({ ...e, ...(p.family && { model: p.family }), ...(told && { prompt: `${told}\n\n${e.prompt}` }) })
-    if (r.agentId) runs.set(r.agentId, { plan: p, tokens: 0, what: e.description })
+    if (r.agentId) runs.set(r.agentId, { plan: p, what: e.description })
     if (p.here !== undefined && p.there !== undefined && p.here < p.there) $.ui.toast(`nibble: ${p.line}`)
     return r
   })
@@ -97,19 +95,21 @@ export function route(on: On) {
     return next(e)
   })
 
-  on('turn.complete', async ($, turn, next) => {
-    const r = await next(turn)
-    const o = turn.agentId ? runs.get(turn.agentId) : undefined
-    if (o && turn.usage) o.tokens += total(turn.usage)
-    return r
-  })
-
   on('agent.report', { subagentType: WORKER }, async ($, e, next) => {
     const r = await next(e)
     const o = runs.get(e.agentId)
     if (!o) return r
     runs.delete(e.agentId)
-    const { plan: p, tokens } = o
+    const p = o.plan
+    // Read here: the worker's turn.complete only comes after its report.
+    // limit: tokenCount is the last request's input plus all output (the Agent tool's own figure), not the
+    // cache reads billed per request; price those apart once the receipt prices cache.
+    let tokens = 0
+    try {
+      tokens = (await $.agent.list()).find(a => a.id === e.agentId)?.tokenCount ?? 0
+    } catch {
+      // no count: the report goes out without the used figure
+    }
     try {
       if (p.family && p.estimate !== undefined && tokens > 0 && e.status === 'completed')
         await saveRun({ get: key => $.store.get(key), set: (key, v) => $.store.set(key, v) }, { family: p.family, tokens, estimate: p.estimate })

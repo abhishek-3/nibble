@@ -45,15 +45,13 @@ function engine(on: On) {
   on('fs.read', () => {
     throw new Error('ENOENT') // no rubric
   })
-  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('agent.list', () => ({ value: [{ id: 'w1', tokenCount: 75_000 }] }) as never)
   on('agent.report', (_, e) => ({ text: e.text }))
   return { data, toasts, models: asked }
 }
 
 const spawn = (prompt: string, subagentType = WORKER) =>
   ({ tool_use_id: 't1', prompt, description: 'd', subagentType, parentModel: 'claude-haiku-5-5', background: true, fork: false }) as never
-const usage = { input_tokens: 60_000, output_tokens: 5_000, cache_read_input_tokens: 10_000, cache_creation_input_tokens: 0, model: 'claude-haiku-5-5' }
-const done = { answer: 'ok', durationMs: 1, isAborted: false, turnId: 't', agentId: 'w1', usage, reason: 'answer' } as never
 const report = { agentId: 'w1', subagentType: WORKER, status: 'completed', text: 'Done.' } as never
 
 test('a worker run is priced, warned, recorded and reported back', async ($, on) => {
@@ -61,7 +59,6 @@ test('a worker run is priced, warned, recorded and reported back', async ($, on)
   await $.agent.spawn(spawn('Estimate: 20000 tokens'))
   expect(models).toEqual(['haiku'])
   expect(toasts).toHaveLength(1) // a haiku session doing 20k here beats 70k as a worker
-  await $.turn.complete(done)
   const r = await $.agent.report(report)
   expect(r.text).toBe('Done.\n\n[nibble: estimate 20k, used 75k tokens; cheaper here: about <$0.01 here, $0.01 as a haiku worker]')
   expect(data.costs).toEqual([{ family: 'haiku', tokens: 75_000, estimate: 20_000 }])
@@ -74,7 +71,6 @@ test('a worker run is priced, warned, recorded and reported back', async ($, on)
 test('other agent types pass through untouched', async ($, on) => {
   const { data, toasts, models } = engine(on)
   await $.agent.spawn(spawn('Estimate: 20000 tokens', 'Explore'))
-  await $.turn.complete(done)
   const r = await $.agent.report(report)
   expect(models).toEqual([undefined])
   expect(toasts).toHaveLength(0)

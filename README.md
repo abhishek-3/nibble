@@ -40,7 +40,7 @@ claude --plugin-dir .
 
 ## Status
 
-Under construction. Evals and live checks are still to do; see `SPEC.md`.
+Version 1.0.0. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. Not yet seen live: the "cheaper here" warning (covered by tests only). The large-output clamp in `SPEC.md` is not built.
 
 ## Test
 
