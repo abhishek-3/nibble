@@ -102,7 +102,7 @@ Add a rule only with a case that scores higher with it.
 
 Options: `bigReadKb` (30). Nothing else.
 
-Evals: keep `review-bugs`, `lean-code`, `short-answer`, `big-file-lookup`. Add `worker-or-here`: one medium task run with and without Nibble; passes when quality holds and cost with Nibble is not higher.
+Evals: keep `review-bugs`, `short-answer`, `big-file-lookup` (`lean-code` was dropped: it failed in both arms on 3 runs each, so it measured nothing about Nibble). Add `worker-or-here`: one medium task run with and without Nibble; passes when quality holds and cost with Nibble is not higher.
 
 ## 9. Keeping the build clean
 

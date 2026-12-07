@@ -5,7 +5,7 @@ disable-model-invocation: true
 argument-hint: [case name]
 ---
 
-Each run is a full Claude session on the user's usage: 5 cases times 2 arms (with and without Nibble) is 10 sessions, plus a small Haiku grader.
+Each run is a full Claude session on the user's usage: 4 cases times 2 arms (with and without Nibble) is 8 sessions, plus a small Haiku grader.
 
 1. **Ask first** (AskUserQuestion). Say the number of sessions and the cost ceiling ($3). Say that it runs this plugin's code and the scaffold scripts under `evals/`. No yes, no run.
 2. On Windows use Git Bash, not PowerShell: PowerShell's `bash` is WSL's and the scaffold scripts fail there. From the plugin root, in the background; with a case name as the argument, add `--case <name>`:

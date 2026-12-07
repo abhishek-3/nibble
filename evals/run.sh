@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every eval case with and without Nibble: 5 cases x 2 arms = 10 sessions, $3 ceiling.
+# Runs every eval case with and without Nibble: 4 cases x 2 arms = 8 sessions, $3 ceiling.
 # Run it from Git Bash (PowerShell's bash is WSL's and breaks the scaffold scripts).
 set -eu
 cd "$(dirname "$0")/.."
