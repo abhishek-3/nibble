@@ -90,8 +90,16 @@ export function route(on: On) {
   on('tool.call', { tool: /^(Write|Edit|MultiEdit|NotebookEdit)$/ }, async ($, e, next) => {
     const input = e as unknown as { file_path?: unknown; notebook_path?: unknown }
     const path = String(input.file_path ?? input.notebook_path ?? '').replace(/\\/g, '/')
-    // limit: this stops the file tools only; a worker's shell command can still write there. Case ignored for case-insensitive disks.
+    // Case ignored for case-insensitive disks.
     if (e.agentId && /(^|\/)\.nibble(\/|$)/i.test(path)) return { deny: 'Nibble workers may not write to .nibble/: end your report with NOTES: lines and the orchestrator will keep them.' }
+    return next(e)
+  })
+
+  // A worker's shell command may not name the .nibble folder either; it gets the notes in its brief and needs nothing else there.
+  // limit: matches the command text, so a path built at run time (a variable, a glob) gets through; sandbox the worker if that shows up.
+  on('tool.call', { tool: /^(Bash|PowerShell)$/ }, async ($, e, next) => {
+    const command = String((e as unknown as { command?: unknown }).command ?? '')
+    if (e.agentId && /(^|[\s/\\'"=])\.nibble([\s/\\'"]|$)/i.test(command)) return { deny: 'Nibble workers may not touch .nibble/ from the shell: end your report with NOTES: lines and the orchestrator will keep them.' }
     return next(e)
   })
 

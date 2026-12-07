@@ -10,6 +10,7 @@ declare module 'claude-code' {
       spent: Row[] // the biggest costs of this task
       avoided: Row[] // what the guards and the shelf kept out
       open: boolean // the receipt is open
+      hashes: Record<string, number> // file path -> hash of its text when last read, for fetch's out-of-date check
       trace: { byTool: Record<string, TraceRow>; byKey: Record<string, TraceRow>; byAgent: Record<string, TraceRow>; unused: string[]; trackedDays: number }
     }
   }

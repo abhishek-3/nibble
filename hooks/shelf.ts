@@ -1,9 +1,9 @@
 // The shelf: at compaction, old tool output is swapped for a short stub and its body goes to disk,
 // where the `fetch` tool gets it back. No model call anywhere.
-import { atom, update } from 'claude-code'
+import { atom, update, read } from 'claude-code'
 import type { EngineInterface, On, SessionMessage } from 'claude-code'
 
-import type { Row } from './receipt'
+import { addRow, type Row } from './receipt'
 
 export const TOOL = 'mcp__nibble__fetch'
 const AGE_TURNS = 3 // a result is shelved once this many user prompts came after it
@@ -125,8 +125,34 @@ async function save($: EngineInterface, short: string, index: Index) {
   await $.fs.write(`${await dir($, short)}/index.json`, JSON.stringify(index))
 }
 
-// limit: Read hashes live in module memory, so a plugin reload forgets them; fetch then relies on the edit check alone.
-const hashes = new Map<string, number>()
+// In session state, so a plugin reload keeps them.
+const hashes = atom({ plugin: 'nibble', key: 'hashes' } as const, {} as Record<string, number>)
+
+const CLAMP_TOKENS = 6000 // command output over this is cut
+const KEEP_CHARS = 6000 // about 1.5k tokens kept at each end
+
+// The head and tail kept of a long command output, cut at line ends; undefined when it is short enough.
+export const clamp = (out: string): { head: string; tail: string } | undefined => {
+  if (tok(out) <= CLAMP_TOKENS) return undefined
+  const head = out.slice(0, KEEP_CHARS)
+  const tail = out.slice(-KEEP_CHARS)
+  const h = head.lastIndexOf('\n')
+  const t = tail.indexOf('\n')
+  return { head: h > 0 ? head.slice(0, h) : head, tail: t >= 0 ? tail.slice(t + 1) : tail }
+}
+
+// One body onto this session's shelf; its id, or undefined when it did not read back exactly.
+async function put($: EngineInterface, tool: string, target: string, body: string): Promise<string | undefined> {
+  const short = (await $.session.id()).slice(0, 8)
+  const index = (await load($, short)) ?? { stamp: 0, n: 0, items: {} }
+  const id = `s-${short}-${index.n + 1}`
+  const d = await dir($, short)
+  await $.fs.write(`${await dir($)}/.gitignore`, '*\n')
+  await $.fs.write(`${d}/${id}.txt`, body)
+  if ((await $.fs.read(`${d}/${id}.txt`)) !== body) return undefined
+  await save($, short, { stamp: await $.clock.now(), n: index.n + 1, items: { ...index.items, [id]: { tool, target, tokens: tok(body), fetched: 0 } } })
+  return id
+}
 
 // At session start: restamp this session's shelf, delete shelves unused for KEEP_MS.
 export async function startShelf($: EngineInterface) {
@@ -165,7 +191,7 @@ async function shelve($: EngineInterface, messages: readonly SessionMessage[]) {
   const short = (await $.session.id()).slice(0, 8)
   const index = (await load($, short)) ?? { stamp: 0, n: 0, items: {} }
   const pinned = new Set(Object.entries(index.items).flatMap(([id, it]) => (it.fetched >= 2 ? [id] : [])))
-  const p = plan(messages, short, index.n, pinned, hashes)
+  const p = plan(messages, short, index.n, pinned, new Map(Object.entries(await read($, hashes))))
   if (!p.worth || p.shelved.length === 0) return undefined
   const d = await dir($, short)
   await $.fs.write(`${await dir($)}/.gitignore`, '*\n')
@@ -234,10 +260,35 @@ export function shelf(on: On) {
     const r = await next(e)
     try {
       const file = (e as unknown as { file_path?: unknown }).file_path
-      if (r.deny === undefined && !r.isError && typeof file === 'string') hashes.set(file, hash(await $.fs.read(file)))
+      if (r.deny === undefined && !r.isError && typeof file === 'string') {
+        const h = hash(await $.fs.read(file))
+        await update($, hashes, all => ({ ...all, [file]: h }))
+      }
     } catch {
       // no hash: fetch falls back to the edit check
     }
     return r
+  })
+
+  // Long command output: keep both ends, shelve the whole of it. Failed, cut-off and background runs stay as they are.
+  on('tool.call', { tool: 'Bash' }, async ($, call, next) => {
+    const r = await next(call)
+    if (r.deny !== undefined || r.isError) return r
+    const res = r.result as { stdout?: unknown; interrupted?: boolean; isImage?: boolean; stdoutHoldsOutputEnd?: boolean; backgroundTaskId?: string; persistedOutputPath?: string }
+    // Output the engine already saved to a file of its own is left to it.
+    if (typeof res.stdout !== 'string' || res.interrupted || res.isImage || res.stdoutHoldsOutputEnd || res.backgroundTaskId || res.persistedOutputPath) return r
+    const cut = clamp(res.stdout)
+    if (!cut || SECRET.test(res.stdout)) return r // key-like output never goes to disk
+    let id: string | undefined
+    try {
+      id = await serial(() => put($, 'Bash', targetOf(call as unknown as Record<string, unknown>), res.stdout as string))
+    } catch {
+      id = undefined
+    }
+    if (!id) return r
+    const saved = tok(res.stdout) - tok(cut.head) - tok(cut.tail)
+    await update($, avoided, rows => addRow(rows, { label: `command output cut (${id})`, tokens: saved })).catch(() => undefined)
+    const stdout = `${cut.head}\n[nibble: ${saved} tokens of the middle cut; all of it is shelved as ${id}: fetch("${id}", around) gets any part]\n${cut.tail}`
+    return { result: { ...res, stdout }, ...(r.context && { context: r.context }) } as typeof r
   })
 }

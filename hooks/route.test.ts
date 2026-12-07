@@ -106,3 +106,12 @@ test('a worker cannot write into .nibble/, the main session and other paths are 
   expect((await w('/p/.nibble/notes.md')).result).toBe('written')
   expect((await w('/p/src/a.ts', 'w1')).result).toBe('written')
 })
+
+test("a worker's shell command may not name .nibble; the main session's may", async ($, on) => {
+  on('tool.call', { tool: /^(Bash|PowerShell)$/ }, () => ({ result: { stdout: 'ran', stderr: '', interrupted: false } }) as never)
+  const worker = (command: string, tool = 'Bash') => $.tool.call({ tool, command, agentId: 'w1' } as never)
+  expect((await worker('echo x >> .nibble/notes.md')).deny).toMatch(/may not touch \.nibble/)
+  expect((await worker('Set-Content .NIBBLE\rubric.md x', 'PowerShell')).deny).toMatch(/may not touch \.nibble/)
+  expect((await worker('cat src/nibble.ts')).deny).toBeUndefined()
+  expect((await $.tool.call({ tool: 'Bash', command: 'cat .nibble/notes.md' } as never)).deny).toBeUndefined()
+})

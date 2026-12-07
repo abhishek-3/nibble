@@ -63,7 +63,7 @@ Each returns one line with numbers.
 - **Whole-file read:** a Read with no range of a text file over `bigReadKb` (default 30) goes through, and a one-line note follows it with the size and the advice to search, then read a range next time. It never refuses.
 - **Secret in a write:** Write, Edit and notebook edits whose new text matches a key pattern ask the user first.
 - **Repeat read:** the second read of the same range by the same agent, with no edit between, gets a one-line note.
-- **Large command output:** over 6k tokens, the result keeps its first and last 1.5k tokens; the middle goes to the shelf (section 6). Failed commands are never cut. Not built yet: a command hook cannot rewrite a result, so it needs a module hook on the tool result.
+- **Large command output:** over 6k tokens, the result keeps its first and last 1.5k tokens; the middle goes to the shelf (section 6). Failed commands are never cut. Built as a module hook on Bash results; output the engine already saved to a file of its own is left to the engine.
 - Session state lives in `~/.claude/nibble/sessions/`, pruned after 7 days.
 
 ## 6. Shelf (old tool output)

@@ -1,7 +1,7 @@
 import { test, expect } from 'claude-code/testing'
 import type { On, SessionMessage } from 'claude-code'
 
-import { hash, plan, stub, window } from './shelf'
+import { clamp, hash, plan, stub, window } from './shelf'
 
 const body = (n: number, word = 'line') => Array.from({ length: n }, (_, i) => `${word} ${i + 1} of the file, padded to make it long enough`).join('\n')
 const prompt = (text: string): SessionMessage => ({ role: 'user', text, toolUses: [], handle: `h-${text}` })
@@ -91,8 +91,9 @@ function world(on: On, files: Record<string, string>) {
     return { value: t }
   })
   on('fs.write', (_, e) => ((files[norm(e.path)] = e.text), { value: undefined }) as never)
-  on('state.get', () => ({ value: { value: undefined, version: 0 } }))
-  on('state.set', () => ({ value: { isSet: true, version: 1 } }))
+  const state: Record<string, unknown> = {}
+  on('state.get', (_, e) => ({ value: { value: state[e.key], version: 0 } }) as never)
+  on('state.set', (_, e) => ((state[e.key] = (e as { value: unknown }).value), { value: { isSet: true, version: 1 } }) as never)
   on('session.compact', () => ({ messages: [{ role: 'user', text: 'engine summary', toolUses: [] }] }))
 }
 
@@ -125,4 +126,31 @@ test('a recent transcript is left to the engine', async ($, on) => {
   world(on, {})
   const r = await $.session.compact({ trigger: 'manual', messages: transcript().slice(0, 8) })
   expect(r.messages?.[0]?.text).toBe('engine summary')
+})
+
+test('clamp keeps whole lines at both ends of a long output, and leaves a short one', () => {
+  expect(clamp(body(10))).toBeUndefined()
+  const long = body(1000)
+  const cut = clamp(long)!
+  expect(cut.head.startsWith('line 1 of')).toBe(true)
+  expect(cut.tail.endsWith('line 1000 of the file, padded to make it long enough')).toBe(true)
+  expect(long.startsWith(cut.head + '\n')).toBe(true)
+  expect(long.endsWith('\n' + cut.tail)).toBe(true)
+  expect(cut.head.length + cut.tail.length).toBeLessThan(12_001)
+})
+
+test('a long command output is cut, shelved whole and fetched back exact; a failed one is left', async ($, on) => {
+  const disk: Record<string, string> = {}
+  world(on, disk)
+  const long = body(1000)
+  let fail = false
+  on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: long, stderr: '', interrupted: false }, isError: fail }) as never)
+  const r = await $.tool.call({ tool: 'Bash', command: 'cat big.log' } as never)
+  const out = String((r.result as { stdout: string }).stdout)
+  expect(out).toContain('shelved as s-abcd1234-1')
+  expect(out.length).toBeLessThan(long.length / 3)
+  expect(disk['/p/.nibble/shelf/abcd1234/s-abcd1234-1.txt']).toBe(long)
+  expect((await $.tool.call({ tool: 'mcp__nibble__fetch', id: 's-abcd1234-1' } as never)).result).toBe(long)
+  fail = true
+  expect(((await $.tool.call({ tool: 'Bash', command: 'cat big.log' } as never)).result as { stdout: string }).stdout).toBe(long)
 })

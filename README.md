@@ -7,7 +7,7 @@ A small cost accountant for Claude Code sessions. It does not make the model sma
 - **Prices a worker before it starts.** `/nibble:go` splits a task, estimates each chunk, and compares the cost of doing it here with the cost of a worker on a cheaper model (a worker spends about 50k tokens before it starts, and Nibble learns the real figure from your past runs). The worker starts on the cheapest model no dearer than yours. If doing it here would have been cheaper, the worker still starts and you get a warning with both numbers.
 - **Optional budget.** `/nibble-budget 5` sets one. There is no default. At 50% and 85% the model gets one advice line. Nothing is ever blocked.
 - **Receipt band.** One line above the prompt: spend, budget meter, context. `Receipt` opens the biggest costs and what was avoided. `Trace` shows tokens by tool, file, command and agent, and connectors you have not used in 14 days.
-- **Shelf.** At compaction, old tool output is swapped for a short stub and stored in `.nibble/shelf/`. The `fetch` tool gets it back exact. No model call.
+- **Shelf.** At compaction, old tool output is swapped for a short stub and stored in `.nibble/shelf/`. A command output over 6k tokens is cut to its two ends at once, and stored whole. The `fetch` tool gets either back exact. No model call.
 - **Guards.** A note when a whole big file is read or the same range is read twice, and a question before a write that holds a key. They never refuse a read.
 
 It also gives workers a brief (your notes and a repo map), a `recall` search tool, and a second-model check against `.nibble/rubric.md` when you keep one.
@@ -40,7 +40,7 @@ claude --plugin-dir .
 
 ## Status
 
-Version 1.0.0. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. Not yet seen live: the "cheaper here" warning (covered by tests only). The large-output clamp in `SPEC.md` is not built.
+Version 1.0.0. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. Not yet seen live: the "cheaper here" warning (covered by tests only). A command output over 6k tokens keeps its first and last 1.5k tokens; the whole of it goes to the shelf.
 
 ## Test
 
