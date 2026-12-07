@@ -1,0 +1,5 @@
+node_modules/
+.nibble/
+evals/results/
+tsconfig.json
+.claude-plugin/types/
