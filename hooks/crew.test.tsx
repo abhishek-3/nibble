@@ -33,17 +33,17 @@ test('working agents come first, then the latest finished, eight at most', () =>
   expect(order(Array.from({ length: 12 }, (_, i) => agent(`a${i}`, 'completed', i)) as never)).toHaveLength(8)
 })
 
-test('the desktop pane draws a card per agent with its Nib, meta line and sparkline', async ($, on) => {
-  world(on, [agent('w1', 'running', 40_000), agent('w2', 'completed', 10_000, { model: 'claude-opus-5-5' }), { ...agent('main', 'running', 0), kind: 'in_process_teammate' }])
+test('the desktop pane shows totals, then Running and Finished cards with Nib, model, meta and a context bar', async ($, on) => {
+  const usage = [{ input_tokens: 20_000, cache_read_input_tokens: 30_000, cache_creation_input_tokens: 0 }]
+  world(on, [agent('w1', 'running', 40_000, { usage, contextWindowSize: 200_000 }), agent('w2', 'completed', 10_000, { model: 'claude-opus-5-5' }), { ...agent('main', 'running', 0), kind: 'in_process_teammate' }])
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
-  expect(await ui.find({ type: 'Text', text: 'task w1' })).toBeTruthy()
+  for (const text of ['≈$0.04', '24k', '1m 30s', 'Running · 1', 'Finished · 1', 'task w1', 'haiku 5.5', 'opus 5.5', 'ctx 25%  ·  12k tok  ·  $0.02  ·  1m 00s'])
+    expect(await ui.find({ type: 'Text', text })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: 'task main' })).toBeUndefined() // only subagents
-  expect(await ui.find({ type: 'Text', text: 'haiku 5.5 · low effort  ·  nibble:worker  ·  1m 00s  ·  12k tok  ·  $0.02' })).toBeTruthy()
   const alts = (await ui.findAll({ type: 'Svg' })).map(s => String(s.props.alt))
   expect(alts).toContain('task w1: running')
   expect(alts).toContain('task w2: completed')
-  expect(alts.filter(a => a.startsWith('tokens over time'))).toHaveLength(2)
-  expect(await ui.find({ type: 'Text', text: '1 working' })).toBeTruthy()
+  expect(alts).toContain('context 25% full')
   await ui.unmount()
 })
 

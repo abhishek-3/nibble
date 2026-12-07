@@ -2,7 +2,7 @@
 import { atom, update, read } from 'claude-code'
 import type { AgentInfo, EngineInterface, On, Timer } from 'claude-code'
 
-import { colorOf, elapsed, mascot, modelLine, moodOf, sparkSvg, textMascot } from './look'
+import { colorOf, elapsed, mascot, meterSvg, modelLine, moodOf, NIBBLE_COLOR, textMascot } from './look'
 import { k, money } from './receipt'
 
 export const CREW = 'nibble-crew'
@@ -17,6 +17,13 @@ export const working = (a: Pick<AgentInfo, 'status'>): boolean => a.status === '
 // Working agents first, then the most recently started.
 export const order = <T extends Pick<AgentInfo, 'status' | 'startTime'>>(agents: readonly T[]): T[] =>
   [...agents].sort((a, b) => Number(working(b)) - Number(working(a)) || b.startTime - a.startTime).slice(0, SHOWN)
+
+// How full the agent's context was on its last request; undefined before its first.
+export const ctxShare = (a: Pick<AgentInfo, 'usage' | 'contextWindowSize'>): number | undefined => {
+  const u = a.usage?.at(-1)
+  if (!u || !a.contextWindowSize) return undefined
+  return Math.min(1, (u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens) / a.contextWindowSize)
+}
 
 const agentsOf = async ($: EngineInterface): Promise<AgentInfo[]> =>
   ((await $.agent.list().catch(() => [])) as AgentInfo[]).filter(a => a.kind === 'local_agent')
@@ -58,39 +65,63 @@ export function crew(on: On) {
     const now = await $.clock.now()
     const all = await agentsOf($)
     const shown = order(all)
-    const busy = all.filter(working).length
+    const running = shown.filter(working)
+    const finished = shown.filter(a => !working(a))
     const tokens = all.reduce((n, a) => n + a.tokenCount, 0)
     const usd = all.reduce((n, a) => n + (a.cost?.usd ?? 0), 0)
+    const first = Math.min(...all.map(a => a.startTime))
 
     if (shown.length === 0)
       return (
         <Box flexDirection="column" alignItems="center" gap={1} padding={1}>
-          {Svg ? <Svg source={mascot('asleep', '#d97757')} alt="Nib, asleep" width={48} height={48} /> : <Text>{textMascot('asleep', t)}</Text>}
+          {Svg ? <Svg source={mascot('asleep', NIBBLE_COLOR)} alt="Nib, resting" width={56} height={56} /> : <Text>{textMascot('asleep', t)}</Text>}
           <Text dimColor>No workers yet. Each subagent shows up here while it works.</Text>
         </Box>
       )
 
+    const stat = (label: string, value: string) => (
+      <Box key={label} flexDirection="column" flexGrow={1} borderStyle="round" borderDimColor paddingX={1}>
+        <Text dimColor size="caption">{label}</Text>
+        <Text bold tabular>{value}</Text>
+      </Box>
+    )
+
+    const card = (a: AgentInfo, i: number) => {
+      const mood = moodOf(a.status)
+      const color = colorOf(a.model)
+      const share = ctxShare(a)
+      const end = working(a) ? now : (a.lastRequest?.at ?? now)
+      const meta = [...(share !== undefined ? [`ctx ${Math.round(share * 100)}%`] : []), `${k(a.tokenCount)} tok`, ...(a.cost ? [money(a.cost.usd)] : []), elapsed(end - a.startTime)].join('  ·  ')
+      return (
+        <Box key={a.id} flexDirection="row" alignItems="center" gap={1} paddingY={1}>
+          {Svg ? <Svg source={mascot(mood, color, (i % 4) * 0.15, a.effort)} alt={`${a.description}: ${a.status}`} width={40} height={40} /> : <Text color={color}>{textMascot(mood, t + i)}</Text>}
+          <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={0}>
+            <Text weight="semibold" wrap="truncate-end">{a.description || a.label}</Text>
+            <Text wrap="truncate-end">
+              <Text>{modelLine(a.model, undefined)}</Text>
+              <Text dimColor>{`${a.effort !== undefined ? ` · ${a.effort}` : ''}  ·  ${a.type}`}</Text>
+            </Text>
+            <Box flexDirection="row">
+              <Box flexGrow={1} />
+              <Text dimColor size="caption" tabular>{meta}</Text>
+            </Box>
+            {Svg ? <Svg source={meterSvg(share ?? (working(a) ? 0 : 1), 240, 4, color)} alt={share !== undefined ? `context ${Math.round(share * 100)}% full` : 'context unknown'} width={240} height={4} /> : null}
+          </Box>
+        </Box>
+      )
+    }
+
     return (
       <Box flexDirection="column" gap={1} padding={1}>
-        <Text tabular>
-          <Text bold>{busy ? `${busy} working` : 'All done'}</Text>
-          <Text dimColor>{`  ·  ${all.length - busy} finished  ·  ${k(tokens)} tokens  ·  ${money(usd)}`}</Text>
-        </Text>
-        {shown.map((a, i) => {
-          const mood = moodOf(a.status)
-          const color = colorOf(a.model)
-          const meta = [modelLine(a.model, a.effort), a.type, elapsed(now - a.startTime), `${k(a.tokenCount)} tok`, ...(a.cost ? [money(a.cost.usd)] : [])].join('  ·  ')
-          return (
-            <Box key={a.id} flexDirection="row" alignItems="center" gap={1} borderStyle="round" borderColor={working(a) ? color : undefined} borderDimColor={!working(a)} paddingX={1}>
-              {Svg ? <Svg source={mascot(mood, color, (i % 4) * 0.15, a.effort)} alt={`${a.description}: ${a.status}`} width={44} height={44} /> : <Text color={color}>{textMascot(mood, t + i)}</Text>}
-              <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-                <Text weight="semibold" wrap="truncate-end">{a.description || a.label}</Text>
-                <Text dimColor size="caption" tabular wrap="truncate-end">{meta}</Text>
-              </Box>
-              {Svg && a.tokenSamples.length >= 2 ? <Svg source={sparkSvg(a.tokenSamples, color)} alt={`tokens over time, now ${k(a.tokenCount)}`} width={56} height={14} /> : null}
-            </Box>
-          )
-        })}
+        <Box flexDirection="row" gap={1}>
+          {stat('Cost', `≈${money(usd)}`)}
+          {stat('Tokens', k(tokens))}
+          {stat('Time', elapsed(now - first))}
+        </Box>
+        {running.length > 0 && <Text dimColor>{`Running · ${running.length}`}</Text>}
+        {running.map(card)}
+        {finished.length > 0 && <Text dimColor>{`Finished · ${finished.length}`}</Text>}
+        {finished.map((a, i) => card(a, i + running.length))}
       </Box>
     )
   })
