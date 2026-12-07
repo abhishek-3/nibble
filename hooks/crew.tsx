@@ -2,7 +2,7 @@
 import { atom, update, read } from 'claude-code'
 import type { AgentInfo, EngineInterface, On, Timer } from 'claude-code'
 
-import { colorOf, elapsed, mascot, moodOf, sparkSvg, textMascot } from './look'
+import { colorOf, elapsed, mascot, modelLine, moodOf, sparkSvg, textMascot } from './look'
 import { k, money } from './receipt'
 
 export const CREW = 'nibble-crew'
@@ -79,10 +79,10 @@ export function crew(on: On) {
         {shown.map((a, i) => {
           const mood = moodOf(a.status)
           const color = colorOf(a.model)
-          const meta = [a.model?.replace(/^claude-/, '') ?? 'session model', a.type, elapsed(now - a.startTime), `${k(a.tokenCount)} tok`, ...(a.cost ? [money(a.cost.usd)] : [])].join('  ·  ')
+          const meta = [modelLine(a.model, a.effort), a.type, elapsed(now - a.startTime), `${k(a.tokenCount)} tok`, ...(a.cost ? [money(a.cost.usd)] : [])].join('  ·  ')
           return (
             <Box key={a.id} flexDirection="row" alignItems="center" gap={1} borderStyle="round" borderColor={working(a) ? color : undefined} borderDimColor={!working(a)} paddingX={1}>
-              {Svg ? <Svg source={mascot(mood, color, (i % 4) * 0.15)} alt={`${a.description}: ${a.status}`} width={36} height={36} /> : <Text color={color}>{textMascot(mood, t + i)}</Text>}
+              {Svg ? <Svg source={mascot(mood, color, (i % 4) * 0.15, a.effort)} alt={`${a.description}: ${a.status}`} width={44} height={44} /> : <Text color={color}>{textMascot(mood, t + i)}</Text>}
               <Box flexDirection="column" flexGrow={1} flexShrink={1}>
                 <Text weight="semibold" wrap="truncate-end">{a.description || a.label}</Text>
                 <Text dimColor size="caption" tabular wrap="truncate-end">{meta}</Text>
@@ -94,4 +94,22 @@ export function crew(on: On) {
       </Box>
     )
   })
+
+  // Each subagent's row in the app's agent list: its Nib, then the task, model and effort, and tokens.
+  on('ui.render', { component: 'AgentRow' }, async ($, row, next) => {
+    const a = row.props
+    if (a.kind !== 'local_agent') return next(row)
+    const ui = $.ui.resolve(row)
+    const { Box, Text } = ui
+    const Svg = row.surface !== 'terminal' && 'Svg' in ui ? ui.Svg : undefined
+    const mood = moodOf(a.status)
+    const color = colorOf(a.model)
+    return (
+      <Box flexDirection="row" gap={1} alignItems="center">
+        {Svg ? <Svg source={mascot(mood, color, 0, a.effort)} alt={`Nib: ${a.status}`} width={18} height={18} /> : <Text color={color}>{textMascot(mood, 0)}</Text>}
+        <Text wrap="truncate-end">{a.description || a.label}</Text>
+        <Text dimColor tabular>{`${modelLine(a.model, a.effort)}  ·  ${k(a.tokenCount)} tok`}</Text>
+      </Box>
+    )
+  }).catch(($, e, next) => next(e))
 }

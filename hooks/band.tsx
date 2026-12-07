@@ -3,7 +3,7 @@ import { atom, update, read } from 'claude-code'
 import type { AgentInfo, On } from 'claude-code'
 
 import { CREW, working } from './crew'
-import { mascot, meterSvg, NIBBLE_COLOR } from './look'
+import { colorOf, mascot, meterSvg, modelLine, NIBBLE_COLOR } from './look'
 import { addRow, headline, rowText, top } from './receipt'
 import type { Row } from './receipt'
 
@@ -49,7 +49,8 @@ export function band(on: On) {
     const context = usage?.context.percent ?? undefined
     const line = headline(usd, cap, context)
     const color = line.state === 'over' ? 'error' : line.state === 'tight' ? 'warning' : undefined
-    const busy = (await $.agent.list().catch(() => [] as AgentInfo[])).filter(a => a.kind === 'local_agent' && working(a)).length
+    const crewNow = (await $.agent.list().catch(() => [] as AgentInfo[])).filter(a => a.kind === 'local_agent' && working(a))
+    const busy = crewNow.length
     const isOpen = (await read($, open)) === true
     const rows = top(await read($, spent))
     const kept = top(await read($, avoided))
@@ -60,11 +61,14 @@ export function band(on: On) {
 
     const top_line = Svg ? (
       <Box flexDirection="row" gap={1} alignItems="center">
-        <Svg source={mascot(busy ? 'busy' : 'waiting', NIBBLE_COLOR)} alt="Nibble" width={16} height={16} />
+        <Svg source={mascot(busy ? 'busy' : 'waiting', NIBBLE_COLOR)} alt="Nibble" width={22} height={22} />
         <Text bold tabular color={color}>{`$${usd.toFixed(2)}`}</Text>
         {cap > 0 && <Svg source={meterSvg(usd / cap)} alt={`${Math.round((usd / cap) * 100)}% of the budget used`} width={84} height={6} />}
         {cap > 0 && <Text dimColor tabular>{`of $${cap.toFixed(2)}`}</Text>}
         {context !== undefined && <Text dimColor tabular>{`·  context ${Math.round(context)}%`}</Text>}
+        {crewNow.slice(0, 6).map((a, i) => (
+          <Svg key={a.id} source={mascot('busy', colorOf(a.model), i * 0.12, a.effort)} alt={`${a.description}: ${modelLine(a.model, a.effort)}`} width={18} height={18} />
+        ))}
         {crewButton}
         <Box flexGrow={1} />
         {receipt}

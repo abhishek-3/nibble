@@ -14,6 +14,7 @@ const agent = (id: string, status: string, startTime: number, extra: Record<stri
   status,
   startTime,
   model: 'claude-haiku-5-5',
+  effort: 'low',
   tokenCount: 12_000,
   tokenSamples: [1_000, 6_000, 12_000],
   cost: { usd: 0.02 },
@@ -37,7 +38,7 @@ test('the desktop pane draws a card per agent with its Nib, meta line and sparkl
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
   expect(await ui.find({ type: 'Text', text: 'task w1' })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: 'task main' })).toBeUndefined() // only subagents
-  expect(await ui.find({ type: 'Text', text: 'haiku-5-5  ·  nibble:worker  ·  1m 00s  ·  12k tok  ·  $0.02' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: 'haiku 5.5 · low effort  ·  nibble:worker  ·  1m 00s  ·  12k tok  ·  $0.02' })).toBeTruthy()
   const alts = (await ui.findAll({ type: 'Svg' })).map(s => String(s.props.alt))
   expect(alts).toContain('task w1: running')
   expect(alts).toContain('task w2: completed')
@@ -59,4 +60,15 @@ test('the terminal pane draws a text Nib per agent and no SVG', async ($, on) =>
   expect(await ui.find({ type: 'Text', text: /\(•ᴗ•\)/ })).toBeTruthy()
   expect(await ui.findAll({ type: 'Svg' })).toHaveLength(0)
   await ui.unmount()
+})
+
+test('each subagent row in the agent list gets its Nib and model line; other rows pass through', async ($, on) => {
+  const row = (a: Record<string, unknown>, surface: string) => ({ plugin: 'nibble', component: 'AgentRow', surface, props: { ...a, rowIds: [a.id], isHidden: false } }) as never
+  const ui = await $.ui.mount(row(agent('w1', 'running', 0, { effort: 'high', model: 'claude-opus-5-5' }), 'desktop'))
+  expect((await ui.findAll({ type: 'Svg' })).map(s => String(s.props.alt))).toEqual(['Nib: running'])
+  expect(await ui.find({ type: 'Text', text: 'opus 5.5 · high effort  ·  12k tok' })).toBeTruthy()
+  await ui.unmount()
+  const term = await $.ui.mount(row(agent('w2', 'completed', 0), 'terminal'))
+  expect(await term.find({ type: 'Text', text: /\(\^ᴗ\^\)/ })).toBeTruthy()
+  await term.unmount()
 })

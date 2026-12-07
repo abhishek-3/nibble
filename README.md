@@ -7,7 +7,7 @@ A small cost accountant for Claude Code sessions. It does not make the model sma
 - **Prices a worker before it starts.** `/nibble:go` splits a task, estimates each chunk, and compares the cost of doing it here with the cost of a worker on a cheaper model (a worker spends about 50k tokens before it starts, and Nibble learns the real figure from your past runs). The worker starts on the cheapest model no dearer than yours. If doing it here would have been cheaper, the worker still starts and you get a warning with both numbers.
 - **Optional budget.** `/nibble-budget 5` sets one. There is no default. At 50% and 85% the model gets one advice line. Nothing is ever blocked.
 - **Receipt band.** One line above the prompt: spend, budget meter, context. `Receipt` opens the biggest costs and what was avoided. `Trace` shows tokens by tool, file, command and agent, and connectors you have not used in 14 days.
-- **Workers pane.** A pane on the right with one card per subagent: Nib, a small mascot in its model's colour, hops while it works, smiles when done and goes grey if it fails. Each card shows the model, time, tokens, cost and a token sparkline. It opens when the first subagent starts; the band's `● N working` opens it again.
+- **Workers pane and agent rows.** Each subagent gets Nib, a soft plush mascot in its model's colour (green Haiku, blue Sonnet, purple Opus, gold Fable). Nib hops while it works, sways while it waits, beams with a tick when done, and goes grey with a plaster if it fails; high effort ties on a headband, max adds a star. The pane on the right shows one card per subagent with model, effort, time, tokens, cost and a token sparkline, and each row in the app's agent list shows the same Nib and model line. The band above the prompt shows spend, a budget meter, context, and a little Nib for every working subagent.
 - **Shelf.** At compaction, old tool output is swapped for a short stub and stored in `.nibble/shelf/`. A command output over 6k tokens is cut to its two ends at once, and stored whole. The `fetch` tool gets either back exact. No model call.
 - **Guards.** A note when a whole big file is read or the same range is read twice, and a question before a write that holds a key. They never refuse a read.
 
@@ -43,7 +43,7 @@ The repository is private: you need access to it and GitHub set up on your compu
 
 ## Status
 
-Version 1.1.0. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. The "cheaper here" line also seen live from a Haiku session. Not yet seen live in the desktop app: the Workers pane and the redesigned band. A command output over 6k tokens keeps its first and last 1.5k tokens; the whole of it goes to the shelf.
+Version 1.2.0. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. The "cheaper here" line also seen live from a Haiku session. Not yet seen live in the desktop app: the plush Nib in the Workers pane, the agent rows and the band. A command output over 6k tokens keeps its first and last 1.5k tokens; the whole of it goes to the shelf.
 
 ## Test
 
