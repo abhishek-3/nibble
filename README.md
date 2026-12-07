@@ -19,8 +19,10 @@ Short answers and cheaper models for subagents are common practice. Nibble's par
 ## Install
 
 ```
-claude --plugin-dir .
+/plugin install nibble --marketplace abhishek-3/nibble
 ```
+
+The repository is private: you need access to it and GitHub set up on your computer. From a local copy: `claude --plugin-dir .`
 
 ## Commands
 

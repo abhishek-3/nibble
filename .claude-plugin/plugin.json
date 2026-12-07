@@ -2,11 +2,27 @@
   "name": "nibble",
   "version": "1.0.0",
   "description": "A token accountant for Claude Code: prices a worker before it starts, tracks an optional budget, and shows a receipt of where the tokens went.",
+  "author": {
+    "name": "Abhishek"
+  },
   "license": "MIT",
   "types": "./hooks/types.d.ts",
-  "hooks": ["./hooks/band.json"],
+  "hooks": [
+    "./hooks/band.json"
+  ],
   "userConfig": {
-    "bigReadKb": { "type": "number", "title": "Big-read note (KB)", "description": "A whole-file Read above this size is followed by a note to search first and read a range next time.", "default": 30 }
+    "bigReadKb": {
+      "type": "number",
+      "title": "Big-read note (KB)",
+      "description": "A whole-file Read above this size is followed by a note to search first and read a range next time.",
+      "default": 30
+    }
   },
-  "keywords": ["tokens", "cost", "budget", "subagents", "routing"]
+  "keywords": [
+    "tokens",
+    "cost",
+    "budget",
+    "subagents",
+    "routing"
+  ]
 }
