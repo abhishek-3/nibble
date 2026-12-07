@@ -1,6 +1,6 @@
 // Trace: where this session's tokens went, by tool, by file or command, and by agent;
 // and which connectors and plugins were loaded but not called for 14 days.
-import { atom, read, update } from 'claude-code'
+import { atom, update, read } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import { k } from './receipt'
@@ -105,8 +105,8 @@ export function traceHooks(on: On) {
     return r
   })
 
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, pane) => {
+    const { Box, Text } = $.ui.resolve(pane)
     const t = { ...EMPTY, ...(await read($, trace)) }
     const calls = Object.values(t.byTool).reduce((n, r) => n + r.calls, 0)
     if (calls === 0) return <Text dimColor>No tool calls yet in this session.</Text>

@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { test, expect } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { plan, readEstimate, readModel, WORKER } from './route'
@@ -33,13 +33,13 @@ test('no estimate or an unknown session model leaves the price out', () => {
 function engine(on: On) {
   const data: Record<string, unknown> = {}
   const toasts: string[] = []
-  const models: (string | undefined)[] = []
+  const asked: (string | undefined)[] = []
   on('state.get', (_, e) => ({ value: { value: data['state:' + e.key], version: 1 } }))
   on('state.set', (_, e) => ((data['state:' + e.key] = (e as { value: unknown }).value), { value: { isSet: true, version: 2 } }))
   on('store.get', (_, e) => ({ value: data[e.key] }))
   on('store.set', (_, e) => ((data[e.key] = (e as { value: unknown }).value), { value: undefined }))
   on('ui.toast', (_, e) => (toasts.push(String((e as { text?: string }).text)), { value: undefined }))
-  on('agent.spawn', (_, e) => (models.push(e.model), { model: e.model ?? 'inherit', agentId: 'w1' }))
+  on('agent.spawn', (_, e) => (asked.push(e.model), { model: e.model ?? 'inherit', agentId: 'w1' }))
   on('session.repo', () => ({ value: null }))
   on('session.cwd', () => ({ value: '/p' }))
   on('fs.read', () => {
@@ -47,7 +47,7 @@ function engine(on: On) {
   })
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('agent.report', (_, e) => ({ text: e.text }))
-  return { data, toasts, models }
+  return { data, toasts, models: asked }
 }
 
 const spawn = (prompt: string, subagentType = WORKER) =>
@@ -83,14 +83,14 @@ test('other agent types pass through untouched', async ($, on) => {
 })
 
 test('a broken store never stops a worker', async ($, on) => {
-  const models: (string | undefined)[] = []
+  const asked: (string | undefined)[] = []
   on('store.get', () => {
     throw new Error('disk full')
   })
-  on('agent.spawn', (_, e) => (models.push(e.model), { model: e.model ?? 'inherit', agentId: 'w2' }))
+  on('agent.spawn', (_, e) => (asked.push(e.model), { model: e.model ?? 'inherit', agentId: 'w2' }))
   const r = await $.agent.spawn(spawn('Estimate: 20000 tokens'))
   expect(r.agentId).toBe('w2')
-  expect(models).toEqual([undefined])
+  expect(asked).toEqual([undefined])
 })
 
 test('a worker cannot call the app’s own tools, the main session can', async ($, on) => {

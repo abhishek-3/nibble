@@ -25,8 +25,8 @@ export function defs(path: string, text: string): string[] {
   const rule = PATTERNS.find(([ext]) => ext.test(path))?.[1]
   if (!rule) return []
   const names: string[] = []
-  for (const line of text.split(/\r?\n/)) {
-    const name = rule.exec(line)?.[1]
+  for (const row of text.split(/\r?\n/)) {
+    const name = rule.exec(row)?.[1]
     if (name && !names.includes(name)) names.push(name)
     if (names.length === NAMES_PER_FILE) break
   }

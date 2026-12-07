@@ -97,10 +97,10 @@ export function route(on: On) {
     return next(e)
   })
 
-  on('turn.complete', async ($, e, next) => {
-    const r = await next(e)
-    const o = e.agentId ? runs.get(e.agentId) : undefined
-    if (o && e.usage) o.tokens += total(e.usage)
+  on('turn.complete', async ($, turn, next) => {
+    const r = await next(turn)
+    const o = turn.agentId ? runs.get(turn.agentId) : undefined
+    if (o && turn.usage) o.tokens += total(turn.usage)
     return r
   })
 

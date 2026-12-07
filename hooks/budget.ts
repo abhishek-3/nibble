@@ -54,8 +54,8 @@ export function budget(on: On) {
     return { text: usd === 0 ? 'Budget cleared.' : `Budget set to ${money(usd)}. ${money(spent)} spent so far.` }
   })
 
-  on('prompt.submit', async ($, e, next) => {
-    if (e.command || e.isMeta || e.origin.kind === 'plugin') return next(e)
+  on('prompt.submit', async ($, p, next) => {
+    if (p.command || p.isMeta || p.origin.kind === 'plugin') return next(p)
     let line: string | undefined
     try {
       const b = (await $.state.get(ref)).value
@@ -69,6 +69,6 @@ export function budget(on: On) {
     } catch {
       // no budget read: the prompt goes through untouched
     }
-    return next(line ? { ...e, context: [...(e.context ?? []), line] } : e)
+    return next(line ? { ...p, context: [...(p.context ?? []), line] } : p)
   })
 }

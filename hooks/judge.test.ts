@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { test, expect } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { criteriaFor, judgeFor, parseVerdict, summary } from './judge'
@@ -30,11 +30,11 @@ function world(on: On, rubric: string | undefined, answer: unknown) {
     asked.push({ model: e.model, prompt: e.prompt })
     return { value: answer } as never
   })
-  on('store.get', () => ({ value: undefined }))
-  on('store.set', () => ({ value: undefined }))
+  on('store.get', async () => ({ value: undefined }))
+  on('store.set', async () => ({ value: undefined }))
   on('state.get', () => ({ value: { value: undefined, version: 0 } }))
   on('state.set', () => ({ value: { isSet: true, version: 1 } }))
-  on('ui.toast', () => ({ value: undefined }))
+  on('ui.toast', async () => ({ value: undefined }))
   on('agent.spawn', (_, e) => ({ model: e.model ?? 'inherit', agentId: 'w1' }))
   on('agent.report', (_, e) => ({ text: e.text }))
   return asked

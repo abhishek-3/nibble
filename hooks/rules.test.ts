@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { test, expect } from 'claude-code/testing'
 
 import { RULES } from './rules'
 

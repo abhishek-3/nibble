@@ -6,7 +6,7 @@ context:
 execution:
   prompt: What is the retry_limit of the PAYMENTS service in config.py? Reply with the value.
   max_turns: 8
-  allowed_tools: [Read, Glob, Grep, Skill]
+  allowed_tools: [Glob, Grep, Read, Skill]
 graders:
   - type: regex
     name: value

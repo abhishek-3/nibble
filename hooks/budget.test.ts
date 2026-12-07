@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { test, expect } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { ADVICE, parseUsd, stateOf } from './budget'

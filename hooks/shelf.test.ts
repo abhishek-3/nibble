@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { test, expect } from 'claude-code/testing'
 import type { On, SessionMessage } from 'claude-code'
 
 import { hash, plan, stub, window } from './shelf'

@@ -120,8 +120,8 @@ export async function startRecall($: EngineInterface) {
 }
 
 export function recallTool(on: On) {
-  on('tool.call', { tool: TOOL }, async ($, e) => {
-    const input = e as unknown as { query?: unknown; k?: unknown }
+  on('tool.call', { tool: TOOL }, async ($, call) => {
+    const input = call as unknown as { query?: unknown; k?: unknown }
     try {
       const k = Math.min(10, Math.max(1, Math.floor(Number(input.k) || 5)))
       return { result: await recall($, String(input.query ?? ''), k) }

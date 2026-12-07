@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { test, expect } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import { addRow, headline, meter, rowText, top } from './receipt'
@@ -40,7 +40,7 @@ function world(on: Parameters<TestBody>[1], state: Record<string, unknown>, spen
   on('state.get', (_, e) => ({ value: { value: state[e.key], version: 1 } }))
   on('state.set', (_, e) => ((state[e.key] = (e as { value: unknown }).value), { value: { isSet: true, version: 2 } }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { percent: 38 }, rateLimits: {}, cost: { usd: spentUsd } } }) as never)
-  on('ui.toast', () => ({ value: undefined }))
+  on('ui.toast', async () => ({ value: undefined }))
 }
 
 test('the band shows one line, and the receipt opens to the Spent and Avoided lists', async ($, on) => {

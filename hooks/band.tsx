@@ -1,5 +1,5 @@
 // The receipt band: one line above the prompt, and a short Spent / Avoided list that opens under it.
-import { atom, read, update } from 'claude-code'
+import { atom, update, read } from 'claude-code'
 import type { On } from 'claude-code'
 
 import { addRow, headline, rowText, top } from './receipt'
@@ -30,13 +30,13 @@ export function band(on: On) {
     return r
   })
 
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.props.hasSurvey) return next(e)
+  on('ui.render', { component: 'AbovePrompt' }, async ($, slot, next) => {
+    if (slot.props.hasSurvey) return next(slot)
     // Other plugins share this slot: draw theirs below ours.
-    const below = await next(e).catch(() => undefined)
+    const others = await next(slot).catch(() => undefined)
 
-    const { Box, Text, Button } = $.ui.resolve(e)
-    const usage = await $.session.usage().catch(() => undefined)
+    const { Text, Box, Button } = $.ui.resolve(slot)
+    const usage = await $.session.usage().catch(() => null)
     const budget = (await $.state.get({ plugin: 'nibble', key: 'budget' } as const).catch(() => undefined))?.value
     const line = headline(usage?.cost?.usd ?? 0, budget?.usd ?? 0, usage?.context.percent ?? undefined)
     const color = line.state === 'over' ? 'error' : line.state === 'tight' ? 'warning' : undefined
@@ -66,6 +66,6 @@ export function band(on: On) {
         )}
       </Box>
     )
-    return below ? <Box flexDirection="column">{mine}{below}</Box> : mine
+    return others ? <Box flexDirection="column">{mine}{others}</Box> : mine
   }).catch(($, e, next) => next(e))
 }

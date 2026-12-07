@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { test, expect } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { briefText, byDepth, defs, mapText, notesTail } from './brief'
@@ -45,10 +45,10 @@ function world(on: On, files: Record<string, string>, tracked: string[], links: 
     if (t === undefined) throw new Error('ENOENT')
     return { value: t }
   })
-  on('store.get', () => ({ value: undefined }))
+  on('store.get', async () => ({ value: undefined }))
   on('state.get', () => ({ value: { value: undefined, version: 0 } }))
   on('state.set', () => ({ value: { isSet: true, version: 1 } }))
-  on('ui.toast', () => ({ value: undefined }))
+  on('ui.toast', async () => ({ value: undefined }))
   on('agent.spawn', (_, e) => (seen.push(e.prompt), { model: e.model ?? 'inherit', agentId: 'w1' }))
   return seen
 }

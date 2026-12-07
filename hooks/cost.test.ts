@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { test, expect } from 'claude-code/testing'
 
 import { addRun, FIRST_GUESS, loadRuns, saveRun, startupCost } from './cost'
 import type { Run } from './cost'

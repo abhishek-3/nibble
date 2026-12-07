@@ -202,15 +202,15 @@ export async function fetchShelved($: EngineInterface, id: string, around?: stri
 }
 
 export function shelf(on: On) {
-  on('session.compact', async ($, e, next) => {
-    if (e.agentId || e.trigger === 'precompute') return next(e)
+  on('session.compact', async ($, c, next) => {
+    if (c.agentId || c.trigger === 'precompute') return next(c)
     let p: Awaited<ReturnType<typeof shelve>>
     try {
-      p = await serial(() => shelve($, e.messages))
+      p = await serial(() => shelve($, c.messages))
     } catch {
       p = undefined // a shelf that failed leaves the engine's own compaction
     }
-    if (!p) return next(e)
+    if (!p) return next(c)
     const saved = p.shelved.reduce((a, s) => a + s.tokens, 0)
     await update($, avoided, rows => {
       const was = rows.find(r => r.label.endsWith('outputs shelved'))
@@ -220,8 +220,8 @@ export function shelf(on: On) {
     return { messages: p.messages, tokensBefore: p.before, tokensAfter: p.after }
   })
 
-  on('tool.call', { tool: TOOL }, async ($, e) => {
-    const input = e as unknown as { id?: unknown; around?: unknown }
+  on('tool.call', { tool: TOOL }, async ($, call) => {
+    const input = call as unknown as { id?: unknown; around?: unknown }
     try {
       return { result: await fetchShelved($, String(input.id ?? ''), typeof input.around === 'string' && input.around ? input.around : undefined) }
     } catch (err) {
