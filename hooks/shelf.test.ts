@@ -60,6 +60,11 @@ test('results newer than three prompts stay, and a small saving shelves nothing'
   expect(plan(padded, 'abcd1234', 0, new Set(), new Map()).worth).toBe(false)
 })
 
+test('a result that looks like it holds a key is never shelved', () => {
+  const env = `${body(100)}\nOPENAI_API_KEY=sk-abcdefghijklmnopqrstuvwxyz123456`
+  expect(plan(transcript(env), 'abcd1234', 0, new Set(), new Map()).shelved).toHaveLength(0)
+})
+
 test('a read followed by an edit of that file is marked stale', () => {
   const ms = transcript()
   ms.splice(3, 0, use('e1', 'Edit', { file_path: '/p/a.ts' }))

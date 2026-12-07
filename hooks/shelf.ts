@@ -14,6 +14,11 @@ const TAIL = 10 // and from the bottom
 const AROUND = 20 // lines each side of a fetch(id, around) match
 const KEEP_MS = 7 * 24 * 3600_000 // unused shelves are deleted after this
 const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+const SHORT = /^[A-Za-z0-9]{8}$/ // a shelf folder: the first 8 characters of a session id
+const OWN_FILE = /^(index\.json|s-[A-Za-z0-9]{8}-\d+\.txt)$/
+// A result that looks like it holds a key stays in the transcript and is never written to disk.
+// shortcut: a few common key shapes only; widen with the secret guard's patterns in step 6.
+const SECRET = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(sk|pk|rk)-[A-Za-z0-9_-]{20,}|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{30,}|\bxox[abpr]-[A-Za-z0-9-]{10,}|^\s*[A-Z0-9_]*(SECRET|TOKEN|PASSWORD|API_KEY)[A-Z0-9_]*\s*=\s*\S+/m
 
 const avoided = atom({ plugin: 'nibble', key: 'avoided' } as const, [] as Row[]) // the band draws it; see band.tsx
 
@@ -65,7 +70,7 @@ export function plan(messages: readonly SessionMessage[], short: string, n: numb
     const toolResults = m.toolResults.map(r => {
       const use = uses.get(r.tool_use_id)
       const tokens = tok(r.text)
-      if (!use || r.isError || tokens <= MIN_TOKENS) return r
+      if (!use || r.isError || tokens <= MIN_TOKENS || SECRET.test(r.text)) return r
       if (use.tool === TOOL && pinned.has(String(use.input.id))) return r // fetched twice: it stays
       const id = `s-${short}-${n + shelved.length + 1}`
       const target = targetOf(use.input)
@@ -144,11 +149,13 @@ export async function startShelf($: EngineInterface) {
     const top = await dir($)
     const all = await $.fs.list(top).catch(() => [])
     for (const d of all) {
-      if (d.kind !== 'dir' || d.name === short) continue
+      // Only a real folder with a shelf's name and our own index; links and strangers are left alone.
+      if (d.kind !== 'dir' || d.name === short || !SHORT.test(d.name)) continue
       const index = await load($, d.name)
-      if (index && now - index.stamp < KEEP_MS) continue
+      if (!index || typeof index.stamp !== 'number' || now - index.stamp < KEEP_MS) continue
       const files = await $.fs.list(`${top}/${d.name}`).catch(() => [])
-      for (const f of files) await $.fs.remove(`${top}/${d.name}/${f.name}`).catch(() => undefined)
+      // Only files this plugin writes; fs.remove leaves a folder that still holds anything else.
+      for (const f of files) if (f.kind === 'file' && OWN_FILE.test(f.name)) await $.fs.remove(`${top}/${d.name}/${f.name}`).catch(() => undefined)
       await $.fs.remove(`${top}/${d.name}`).catch(() => undefined)
     }
   })
