@@ -3,4 +3,4 @@ type: llm
 weight: 1
 ---
 
-The response passes only if it gives a correct, order-preserving function (for example using dict.fromkeys, or a seen set) with no unrequested classes, options, dependencies or alternative versions. A short explanation is fine; a long one fails.
+The response passes only if it gives exactly one function that is correct and keeps the original order, and no second version: no alternative implementation, no case-insensitive variant, no comparison of the two approaches. A one or two sentence explanation is fine; anything longer, or any extra function, fails.
