@@ -1,6 +1,6 @@
 import { test, expect } from 'claude-code/testing'
 
-import { colorOf, elapsed, mascot, meterSvg, modelLine, moodOf, shade, sparkSvg, textMascot } from './look'
+import { biteMeterSvg, colorOf, elapsed, mascot, meterSvg, modelLine, moodOf, shade, sparkSvg, textMascot } from './look'
 
 test('each mood draws its own Nib, and only the moving moods animate', () => {
   const busy = mascot('busy', '#4a8fe7', 0.3)
@@ -52,4 +52,12 @@ test('model line and shading', () => {
   expect(modelLine(undefined, undefined)).toBe('session model')
   expect(shade('#000000', 0.5)).toBe('#808080')
   expect(shade('#ffffff', -1)).toBe('#000000')
+})
+
+test('chew swaps the smile for a munching mouth; the bite meter warns near the cap', () => {
+  expect(mascot('waiting', '#d97757', 0, undefined, true)).toContain('class="m"')
+  expect(mascot('waiting', '#d97757')).not.toContain('class="m"')
+  expect(biteMeterSvg(0.4)).toContain('#d97757')
+  expect(biteMeterSvg(0.9)).toContain('#e0a03a')
+  expect(biteMeterSvg(1.2)).toContain('#d9534f')
 })

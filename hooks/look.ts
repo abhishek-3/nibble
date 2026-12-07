@@ -28,7 +28,7 @@ export const shade = (hex: string, t: number): string => {
 }
 
 // Faces per mood, on the 64x64 plush.
-const face = (mood: Mood, ink: string): string => {
+const face = (mood: Mood, ink: string, chew: boolean): string => {
   const eye = (x: number) =>
     `<g class="eye"><ellipse cx="${x}" cy="30" rx="3.4" ry="4.2" fill="${ink}"/><circle cx="${x + 1.2}" cy="28.4" r="1.3" fill="#fff"/><circle cx="${x - 1}" cy="31.6" r=".6" fill="#fff" opacity=".8"/></g>`
   const arc = (x: number, up: boolean) => `<path d="M${x - 3.5} ${up ? 31 : 30} Q${x} ${up ? 26.5 : 33.5} ${x + 3.5} ${up ? 31 : 30}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>`
@@ -36,7 +36,8 @@ const face = (mood: Mood, ink: string): string => {
   if (mood === 'done') return arc(25, true) + arc(39, true) + `<path d="M27.5 37 Q32 42 36.5 37" fill="${shade('#ff8fa3', -0.35)}" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>`
   if (mood === 'failed') return cross(25) + cross(39) + `<path d="M28 39 q2 -2 4 0 t4 0" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>`
   if (mood === 'asleep') return arc(25, false) + arc(39, false) + `<ellipse cx="32" cy="38.5" rx="1.6" ry="1.2" fill="${ink}"/>`
-  return eye(25) + eye(39) + `<path d="M29 37 Q32 40.5 35 37" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linecap="round"/>`
+  const mouth = chew ? `<ellipse class="m" cx="32" cy="38" rx="3" ry="2.2" fill="${ink}"/>` : `<path d="M29 37 Q32 40.5 35 37" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linecap="round"/>`
+  return eye(25) + eye(39) + mouth
 }
 
 export type Effort = string | number | undefined
@@ -54,7 +55,8 @@ const band = (effort: Effort): string => {
 // Busy hops with a squash and waves; waiting sways and blinks; done beams with a tick;
 // failed goes grey with a plaster; asleep breathes under drifting z's.
 // `delay` (seconds) staggers a row of them; `effort` shows as a headband when high.
-export const mascot = (mood: Mood, color: string, delay = 0, effort?: Effort): string => {
+// `chew` swaps the smile for a munching mouth: the band sets it while spend is rising.
+export const mascot = (mood: Mood, color: string, delay = 0, effort?: Effort, chew = false): string => {
   const base = mood === 'failed' ? '#9aa0a8' : color
   const ink = '#2a2433'
   const edge = shade(base, -0.28)
@@ -75,6 +77,7 @@ export const mascot = (mood: Mood, color: string, delay = 0, effort?: Effort): s
     '@keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}' +
     '@keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.03,.96)}}' +
     '@keyframes drift{0%{opacity:0;transform:translate(0,0)}30%{opacity:.9}100%{opacity:0;transform:translate(4px,-10px)}}' +
+    '@keyframes chew{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}' +
     '@keyframes beam{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}'
   const extra =
     mood === 'busy' ? `<g class="sp"><path d="M53 8l1.3 3.2 3.2 1.3-3.2 1.3L53 17l-1.3-3.2-3.2-1.3 3.2-1.3z" fill="#ffd56b"/></g>`
@@ -85,7 +88,7 @@ export const mascot = (mood: Mood, color: string, delay = 0, effort?: Effort): s
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">` +
     `<defs><radialGradient id="${gid}" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="${shade(base, 0.5)}"/><stop offset=".55" stop-color="${base}"/><stop offset="1" stop-color="${shade(base, -0.22)}"/></radialGradient></defs>` +
-    `<style>.b,.sh,.al,.ar,.sp,.z1,.z2,.eye{transform-box:fill-box;transform-origin:center bottom;animation-delay:${delay}s}.al{transform-origin:right center}.ar{transform-origin:left center}.eye{transform-origin:center}${anim}${keys}</style>` +
+    `<style>.b,.sh,.al,.ar,.sp,.z1,.z2,.eye{transform-box:fill-box;transform-origin:center bottom;animation-delay:${delay}s}.al{transform-origin:right center}.ar{transform-origin:left center}.eye,.m{transform-origin:center}.m{transform-box:fill-box;animation:chew .5s ease-in-out infinite}${anim}${keys}</style>` +
     `<ellipse class="sh" cx="32" cy="59" rx="17" ry="3.2" fill="#000" opacity=".2"/>` +
     `<g class="b">` +
     `<circle cx="20" cy="15.5" r="6.5" fill="url(#${gid})" stroke="${edge}" stroke-width="1.4"/><circle cx="44" cy="15.5" r="6.5" fill="url(#${gid})" stroke="${edge}" stroke-width="1.4"/>` +
@@ -97,7 +100,7 @@ export const mascot = (mood: Mood, color: string, delay = 0, effort?: Effort): s
     `<ellipse cx="32" cy="45" rx="12" ry="8.5" fill="none" stroke="${edge}" stroke-width=".9" stroke-dasharray="1.6 1.8" opacity=".55"/>` +
     `<ellipse cx="22.5" cy="20.5" rx="5" ry="3" fill="#fff" opacity=".35" transform="rotate(-25 22.5 20.5)"/>` +
     `<ellipse cx="18.5" cy="37" rx="3.8" ry="2.2" fill="#ff8fa3" opacity=".55"/><ellipse cx="45.5" cy="37" rx="3.8" ry="2.2" fill="#ff8fa3" opacity=".55"/>` +
-    face(mood, ink) +
+    face(mood, ink, chew) +
     band(effort) +
     `<ellipse cx="24" cy="57" rx="6.5" ry="3.6" fill="url(#${gid})" stroke="${edge}" stroke-width="1.3"/><ellipse cx="40" cy="57" rx="6.5" ry="3.6" fill="url(#${gid})" stroke="${edge}" stroke-width="1.3"/>` +
     `</g>` +
@@ -145,4 +148,16 @@ export const textMascot = (mood: Mood, tick: number): string =>
 export const modelLine = (model: string | undefined, effort: Effort): string => {
   const name = model ? model.replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2') : 'session model'
   return effort === undefined || effort === '' ? name : `${name} · ${effort} effort`
+}
+
+// The budget meter with a bite taken out of its filled end: Nibble's signature.
+export const biteMeterSvg = (share: number, width = 132): string => {
+  const f = Math.max(6, Math.min(1, share) * width)
+  const fill = share >= 1 ? '#d9534f' : share >= 0.85 ? '#e0a03a' : NIBBLE_COLOR
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 8">` +
+    `<defs><mask id="bite"><rect width="${width}" height="8" fill="#fff"/><circle cx="${f}" cy="1" r="3" fill="#000"/><circle cx="${f - 4}" cy="0" r="2.4" fill="#000"/></mask></defs>` +
+    `<rect y="2" width="${width}" height="4" rx="2" fill="#ffffff" fill-opacity=".08"/>` +
+    `<rect width="${f}" height="8" rx="4" fill="${fill}" mask="url(#bite)"/></svg>`
+  )
 }

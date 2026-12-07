@@ -3,7 +3,7 @@ import { atom, update, read } from 'claude-code'
 import type { AgentInfo, On } from 'claude-code'
 
 import { CREW, working } from './crew'
-import { colorOf, mascot, meterSvg, modelLine, NIBBLE_COLOR } from './look'
+import { biteMeterSvg, colorOf, mascot, modelLine, NIBBLE_COLOR } from './look'
 import { addRow, headline, rowText, top } from './receipt'
 import type { Row } from './receipt'
 
@@ -13,6 +13,7 @@ const avoided = atom({ plugin: 'nibble', key: 'avoided' } as const, [] as Row[])
 const open = atom({ plugin: 'nibble', key: 'open' } as const, false)
 const tick = atom({ plugin: 'nibble', key: 'tick' } as const, 0) // crew.tsx counts it up while workers run
 
+let lastUsd = 0
 const BIG_RESULT = 2_000 // tokens: a tool result smaller than this is not worth a row
 const CHARS_PER_TOKEN = 4 // rough: the receipt says "about"
 
@@ -48,6 +49,9 @@ export function band(on: On) {
     const cap = budget?.usd ?? 0
     const context = usage?.context.percent ?? undefined
     const line = headline(usd, cap, context)
+    // shortcut: compares spend with the last draw in this process; resets on reload, fine for a mouth.
+    const chewing = usd > lastUsd
+    lastUsd = usd
     const color = line.state === 'over' ? 'error' : line.state === 'tight' ? 'warning' : undefined
     const crewNow = (await $.agent.list().catch(() => [] as AgentInfo[])).filter(a => a.kind === 'local_agent' && working(a))
     const busy = crewNow.length
@@ -55,22 +59,26 @@ export function band(on: On) {
     const rows = top(await read($, spent))
     const kept = top(await read($, avoided))
     const crewButton = busy > 0 && (
-      <Button key="crew" plain label={`● ${busy} working`} onPress={() => void $.ui.open({ id: CREW, title: 'Workers' }).catch(() => undefined)} />
+      <Button key="crew" plain label={`${busy} working`} onPress={() => void $.ui.open({ id: CREW, title: 'Workers' }).catch(() => undefined)} />
     )
     const receipt = <Button key="receipt" plain label={isOpen ? 'Receipt ▴' : 'Receipt ▾'} onPress={() => update($, open, () => !isOpen)} />
 
     const top_line = Svg ? (
-      <Box flexDirection="row" gap={1} alignItems="center">
-        <Svg source={mascot(busy ? 'busy' : 'waiting', NIBBLE_COLOR)} alt="Nibble" width={22} height={22} />
-        <Text bold tabular color={color}>{`$${usd.toFixed(2)}`}</Text>
-        {cap > 0 && <Svg source={meterSvg(usd / cap)} alt={`${Math.round((usd / cap) * 100)}% of the budget used`} width={84} height={6} />}
-        {cap > 0 && <Text dimColor tabular>{`of $${cap.toFixed(2)}`}</Text>}
-        {context !== undefined && <Text dimColor tabular>{`·  context ${Math.round(context)}%`}</Text>}
+      <Box flexDirection="row" gap={2} alignItems="center">
+        <Svg source={mascot('waiting', NIBBLE_COLOR, 0, undefined, chewing)} alt={chewing ? 'Nibble, chewing: spend is rising' : 'Nibble'} width={32} height={32} />
+        <Box flexDirection="column">
+          <Box flexDirection="row" gap={1}>
+            <Text bold tabular color={color}>{`$${usd.toFixed(2)}`}</Text>
+            {cap > 0 && <Text dimColor tabular>{`of $${cap.toFixed(2)}`}</Text>}
+          </Box>
+          {cap > 0 && <Svg source={biteMeterSvg(usd / cap)} alt={`${Math.round((usd / cap) * 100)}% of the budget used`} width={132} height={8} />}
+        </Box>
+        {context !== undefined && <Text dimColor tabular>{`ctx ${Math.round(context)}%`}</Text>}
+        <Box flexGrow={1} />
         {crewNow.slice(0, 6).map((a, i) => (
-          <Svg key={a.id} source={mascot('busy', colorOf(a.model), i * 0.12, a.effort)} alt={`${a.description}: ${modelLine(a.model, a.effort)}`} width={18} height={18} />
+          <Svg key={a.id} source={mascot('waiting', colorOf(a.model), i * 0.15, a.effort, true)} alt={`${a.description}: ${modelLine(a.model, a.effort)}`} width={22} height={22} />
         ))}
         {crewButton}
-        <Box flexGrow={1} />
         {receipt}
       </Box>
     ) : (
