@@ -16,7 +16,7 @@ Three principles:
 
 ## 2. Budget
 
-- A task starts at the first prompt of a thread, or when the user runs `/nibble:budget <usd>`.
+- A task starts at the first prompt of a thread, or when the user runs `/nibble-budget <usd>` (a command name cannot hold a colon).
 - There is no default budget. Until the user sets one, the band shows the spend alone and nothing in this section applies. A set budget is stored per session.
 - Spent = the session cost the engine reports, workers included.
 - Three states, by share of budget spent: `open` (under 50%), `tight` (50 to 85%), `over` (above 85%).
@@ -93,7 +93,7 @@ Old tool output is the largest avoidable re-read cost in long sessions. Design, 
 
 ## 8. Commands, rules, options
 
-Commands (4): `/nibble:go <task>` (estimate, price, do it here or start a worker, review the diff), `/nibble:budget <usd>`, `/nibble:handoff`, `/nibble:eval`.
+Commands (4): `/nibble:go <task>` (estimate, price, do it here or start a worker, review the diff), `/nibble-budget <usd>`, `/nibble:handoff`, `/nibble:eval`.
 
 Always-on rules: one block under 60 words. Start with these two, each tied to an eval case:
 - "Give one final answer, and check each claim about edge cases against the exact code first." (case `review-bugs`)
