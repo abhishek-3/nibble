@@ -17,7 +17,7 @@ const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const SHORT = /^[A-Za-z0-9]{8}$/ // a shelf folder: the first 8 characters of a session id
 const OWN_FILE = /^(index\.json|s-[A-Za-z0-9]{8}-\d+\.txt)$/
 // A result that looks like it holds a key stays in the transcript and is never written to disk.
-// shortcut: a few common key shapes only; widen with the secret guard's patterns in step 6.
+// limit: a few common key shapes only; widen with the guards script's key patterns.
 const SECRET = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(sk|pk|rk)-[A-Za-z0-9_-]{20,}|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{30,}|\bxox[abpr]-[A-Za-z0-9-]{10,}|^\s*[A-Z0-9_]*(SECRET|TOKEN|PASSWORD|API_KEY)[A-Z0-9_]*\s*=\s*\S+/m
 
 const avoided = atom({ plugin: 'nibble', key: 'avoided' } as const, [] as Row[]) // the band draws it; see band.tsx
@@ -125,7 +125,7 @@ async function save($: EngineInterface, short: string, index: Index) {
   await $.fs.write(`${await dir($, short)}/index.json`, JSON.stringify(index))
 }
 
-// shortcut: Read hashes live in module memory, so a plugin reload forgets them; fetch then relies on the edit check alone.
+// limit: Read hashes live in module memory, so a plugin reload forgets them; fetch then relies on the edit check alone.
 const hashes = new Map<string, number>()
 
 // At session start: restamp this session's shelf, delete shelves unused for KEEP_MS.

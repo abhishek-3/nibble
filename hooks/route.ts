@@ -53,11 +53,11 @@ export function plan(prompt: string, parentModel: string, runs: readonly Run[]):
   return { family, estimate, here, there, line }
 }
 
-// shortcut: counts cache reads as full-price tokens, as the 50k first guess was measured; split them once the receipt prices cache.
+// limit: counts cache reads as full-price tokens, as the 50k first guess was measured; split them once the receipt prices cache.
 const total = (u: TurnUsage) => u.input_tokens + u.output_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens
 
 export function route(on: On) {
-  // shortcut: kept in module memory, so a plugin reload mid-run drops that run's numbers; move to $.state if that shows up.
+  // limit: kept in module memory, so a plugin reload mid-run drops that run's numbers; move to $.state if that shows up.
   const runs = new Map<string, { plan: Plan; tokens: number; what: string }>()
 
   on('agent.spawn', { subagentType: WORKER }, async ($, e, next) => {
