@@ -1,7 +1,9 @@
 // The receipt band: one line above the prompt, and a short Spent / Avoided list that opens under it.
 import { atom, update, read } from 'claude-code'
-import type { On } from 'claude-code'
+import type { AgentInfo, On } from 'claude-code'
 
+import { CREW, working } from './crew'
+import { mascot, meterSvg, NIBBLE_COLOR } from './look'
 import { addRow, headline, rowText, top } from './receipt'
 import type { Row } from './receipt'
 
@@ -9,6 +11,7 @@ import type { Row } from './receipt'
 const spent = atom({ plugin: 'nibble', key: 'spent' } as const, [] as Row[])
 const avoided = atom({ plugin: 'nibble', key: 'avoided' } as const, [] as Row[])
 const open = atom({ plugin: 'nibble', key: 'open' } as const, false)
+const tick = atom({ plugin: 'nibble', key: 'tick' } as const, 0) // crew.tsx counts it up while workers run
 
 const BIG_RESULT = 2_000 // tokens: a tool result smaller than this is not worth a row
 const CHARS_PER_TOKEN = 4 // rough: the receipt says "about"
@@ -35,22 +38,49 @@ export function band(on: On) {
     // Other plugins share this slot: draw theirs below ours.
     const others = await next(slot).catch(() => undefined)
 
-    const { Text, Box, Button } = $.ui.resolve(slot)
+    const ui = $.ui.resolve(slot)
+    const { Text, Box, Button } = ui
+    const Svg = slot.surface !== 'terminal' && 'Svg' in ui ? ui.Svg : undefined
+    await read($, tick) // redraws once a second while workers run
     const usage = await $.session.usage().catch(() => null)
     const budget = (await $.state.get({ plugin: 'nibble', key: 'budget' } as const).catch(() => undefined))?.value
-    const line = headline(usage?.cost?.usd ?? 0, budget?.usd ?? 0, usage?.context.percent ?? undefined)
+    const usd = usage?.cost?.usd ?? 0
+    const cap = budget?.usd ?? 0
+    const context = usage?.context.percent ?? undefined
+    const line = headline(usd, cap, context)
     const color = line.state === 'over' ? 'error' : line.state === 'tight' ? 'warning' : undefined
+    const busy = (await $.agent.list().catch(() => [] as AgentInfo[])).filter(a => a.kind === 'local_agent' && working(a)).length
     const isOpen = (await read($, open)) === true
     const rows = top(await read($, spent))
     const kept = top(await read($, avoided))
+    const crewButton = busy > 0 && (
+      <Button key="crew" plain label={`● ${busy} working`} onPress={() => void $.ui.open({ id: CREW, title: 'Workers' }).catch(() => undefined)} />
+    )
+    const receipt = <Button key="receipt" plain label={isOpen ? 'Receipt ▴' : 'Receipt ▾'} onPress={() => update($, open, () => !isOpen)} />
+
+    const top_line = Svg ? (
+      <Box flexDirection="row" gap={1} alignItems="center">
+        <Svg source={mascot(busy ? 'busy' : 'waiting', NIBBLE_COLOR)} alt="Nibble" width={16} height={16} />
+        <Text bold tabular color={color}>{`$${usd.toFixed(2)}`}</Text>
+        {cap > 0 && <Svg source={meterSvg(usd / cap)} alt={`${Math.round((usd / cap) * 100)}% of the budget used`} width={84} height={6} />}
+        {cap > 0 && <Text dimColor tabular>{`of $${cap.toFixed(2)}`}</Text>}
+        {context !== undefined && <Text dimColor tabular>{`·  context ${Math.round(context)}%`}</Text>}
+        {crewButton}
+        <Box flexGrow={1} />
+        {receipt}
+      </Box>
+    ) : (
+      <Box flexDirection="row">
+        <Text color={color} wrap="truncate-end">{busy ? `${line.text}  ·  ${busy} working` : line.text}</Text>
+        <Box flexGrow={1} />
+        {crewButton}
+        {receipt}
+      </Box>
+    )
 
     const mine = (
       <Box key="nibble" flexDirection="column">
-        <Box flexDirection="row">
-          <Text color={color} wrap="truncate-end">{line.text}</Text>
-          <Box flexGrow={1} />
-          <Button key="receipt" plain label={isOpen ? 'Receipt ▴' : 'Receipt ▾'} onPress={() => update($, open, () => !isOpen)} />
-        </Box>
+        {top_line}
         {isOpen && (
           <Box flexDirection="column">
             <Text bold>Spent</Text>

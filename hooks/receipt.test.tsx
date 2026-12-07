@@ -36,18 +36,21 @@ test('rows: flagged first, then biggest, at most four, and the state keeps twent
   expect(kept[0]?.label).toBe('r29')
 })
 
-function world(on: Parameters<TestBody>[1], state: Record<string, unknown>, spentUsd = 0.42) {
+function world(on: Parameters<TestBody>[1], state: Record<string, unknown>, spentUsd = 0.42, agents: unknown[] = []) {
   on('state.get', (_, e) => ({ value: { value: state[e.key], version: 1 } }))
   on('state.set', (_, e) => ((state[e.key] = (e as { value: unknown }).value), { value: { isSet: true, version: 2 } }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { percent: 38 }, rateLimits: {}, cost: { usd: spentUsd } } }) as never)
   on('ui.toast', async () => ({ value: undefined }))
+  on('agent.list', () => ({ value: agents }) as never)
 }
 
 test('the band shows one line, and the receipt opens to the Spent and Avoided lists', async ($, on) => {
   const state: Record<string, unknown> = { budget: { usd: 1, told: 'open' }, spent: [{ label: 'Read hooks/x.ts', tokens: 12_000 }], avoided: [] }
   world(on, state)
   const closed = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(await closed.find({ type: 'Text', text: /\$0\.42 of \$1\.00/ })).toBeTruthy()
+  expect(await closed.find({ type: 'Text', text: '$0.42' })).toBeTruthy()
+  expect(await closed.find({ type: 'Text', text: 'of $1.00' })).toBeTruthy()
+  expect((await closed.findAll({ type: 'Svg' })).map(s => s.props.alt)).toContain('42% of the budget used')
   expect(await closed.find({ type: 'Text', text: 'Spent' })).toBeUndefined()
   await closed.press({ key: 'receipt' })
   await closed.unmount()
@@ -60,7 +63,18 @@ test('the band shows one line, and the receipt opens to the Spent and Avoided li
 test('over budget the line takes the error colour; tight takes the warning colour', async ($, on) => {
   world(on, { budget: { usd: 1, told: 'over' } }, 0.9)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect((await ui.find({ type: 'Text', text: /of \$1\.00/ }))?.props.color).toBe('error')
+  expect((await ui.find({ type: 'Text', text: '$0.90' }))?.props.color).toBe('error')
+  await ui.unmount()
+})
+
+test('the terminal keeps the one text line, and running workers add a chip that opens the Workers pane', async ($, on) => {
+  const opened: string[] = []
+  world(on, { budget: { usd: 1, told: 'open' } }, 0.42, [{ id: 'a1', kind: 'local_agent', status: 'running' }, { id: 'a2', kind: 'local_agent', status: 'completed' }])
+  on('ui.open', (_, e) => (opened.push(String((e as { id?: string }).id)), { value: { isPlaced: true } }) as never)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: '$0.42 of $1.00  ▰▰▰▰▱▱▱▱▱▱  ·  context 38%  ·  1 working' })).toBeTruthy()
+  await ui.press({ key: 'crew' })
+  expect(opened).toEqual(['nibble-crew'])
   await ui.unmount()
 })
 

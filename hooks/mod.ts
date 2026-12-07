@@ -2,6 +2,7 @@
 import type { Register as Plugin } from 'claude-code'
 
 import { band } from './band'
+import { crew } from './crew'
 import { budget, startBudget } from './budget'
 import { recallTool, startRecall } from './recall'
 import { route } from './route'
@@ -25,6 +26,7 @@ export const register: Plugin =(on, config) => {
     return next(started)
   })
   band(on)
+  crew(on)
   budget(on)
   recallTool(on)
   rules(on)

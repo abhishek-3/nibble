@@ -1,0 +1,62 @@
+import { test, expect } from 'claude-code/testing'
+import type { TestBody } from 'claude-code/testing'
+
+import { order } from './crew'
+
+const PANE = { plugin: 'nibble', component: 'Pane', requestId: 'nibble-crew', props: {} } as const
+
+const agent = (id: string, status: string, startTime: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  description: `task ${id}`,
+  label: id,
+  type: 'nibble:worker',
+  kind: 'local_agent',
+  status,
+  startTime,
+  model: 'claude-haiku-5-5',
+  tokenCount: 12_000,
+  tokenSamples: [1_000, 6_000, 12_000],
+  cost: { usd: 0.02 },
+  ...extra,
+})
+
+function world(on: Parameters<TestBody>[1], agents: unknown[]) {
+  on('state.get', () => ({ value: { value: 3, version: 1 } }) as never)
+  on('clock.now', () => ({ value: 100_000 }) as never)
+  on('agent.list', () => ({ value: agents }) as never)
+}
+
+test('working agents come first, then the latest finished, eight at most', () => {
+  const list = [agent('old', 'completed', 1), agent('busy', 'running', 2), agent('new', 'completed', 3)]
+  expect((order(list as never) as typeof list).map(a => a.id)).toEqual(['busy', 'new', 'old'])
+  expect(order(Array.from({ length: 12 }, (_, i) => agent(`a${i}`, 'completed', i)) as never)).toHaveLength(8)
+})
+
+test('the desktop pane draws a card per agent with its Nib, meta line and sparkline', async ($, on) => {
+  world(on, [agent('w1', 'running', 40_000), agent('w2', 'completed', 10_000, { model: 'claude-opus-5-5' }), { ...agent('main', 'running', 0), kind: 'in_process_teammate' }])
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  expect(await ui.find({ type: 'Text', text: 'task w1' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: 'task main' })).toBeUndefined() // only subagents
+  expect(await ui.find({ type: 'Text', text: 'haiku-5-5  ·  nibble:worker  ·  1m 00s  ·  12k tok  ·  $0.02' })).toBeTruthy()
+  const alts = (await ui.findAll({ type: 'Svg' })).map(s => String(s.props.alt))
+  expect(alts).toContain('task w1: running')
+  expect(alts).toContain('task w2: completed')
+  expect(alts.filter(a => a.startsWith('tokens over time'))).toHaveLength(2)
+  expect(await ui.find({ type: 'Text', text: '1 working' })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('with no agents the pane shows a sleeping Nib; the terminal gets text Nibs', async ($, on) => {
+  world(on, [])
+  const empty = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  expect(await empty.find({ type: 'Text', text: /No workers yet/ })).toBeTruthy()
+  await empty.unmount()
+})
+
+test('the terminal pane draws a text Nib per agent and no SVG', async ($, on) => {
+  world(on, [agent('w1', 'running', 40_000)])
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' } as never)
+  expect(await ui.find({ type: 'Text', text: /\(•ᴗ•\)/ })).toBeTruthy()
+  expect(await ui.findAll({ type: 'Svg' })).toHaveLength(0)
+  await ui.unmount()
+})
