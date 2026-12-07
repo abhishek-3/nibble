@@ -3,6 +3,7 @@ import type { Register } from 'claude-code'
 
 import { band } from './band'
 import { budget, startBudget } from './budget'
+import { recallTool, startRecall } from './recall'
 import { route } from './route'
 import { settingsText } from './settings'
 import { shelf, startShelf } from './shelf'
@@ -12,6 +13,7 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     await startBudget($).catch(() => undefined)
     await startShelf($).catch(() => undefined)
+    await startRecall($).catch(() => undefined)
     try {
       const config = (await $.env.get('CLAUDE_CONFIG_DIR')) ?? `${(await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')) ?? ''}/.claude`
       await $.fs.write(`${config}/nibble/settings.json`, settingsText(options as Record<string, unknown>))
@@ -22,6 +24,7 @@ export const register: Register = (on, options) => {
   })
   band(on)
   budget(on)
+  recallTool(on)
   route(on)
   shelf(on)
 }
