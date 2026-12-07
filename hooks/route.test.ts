@@ -1,0 +1,83 @@
+import { expect, test } from 'claude-code/testing'
+import type { On } from 'claude-code'
+
+import { plan, readEstimate, readModel, WORKER } from './route'
+
+test('estimate and model are read from the spawn prompt', () => {
+  expect(readEstimate('Fix it.\nEstimate: 20,000 tokens')).toBe(20000)
+  expect(readEstimate('Estimate: 0 tokens')).toBeUndefined()
+  expect(readEstimate('no numbers here')).toBeUndefined()
+  expect(readModel('Model: claude-haiku-5-5\nEstimate: 5 tokens')).toBe('haiku')
+  expect(readModel('The model: is fine')).toBeUndefined() // only a line that starts with Model:
+})
+
+test('the cheapest family no dearer than the session wins, startup cost included', () => {
+  // Opus session, 20k of work, first guess 50k startup: haiku 70k at $0.18/M beats opus 20k at $7.20/M.
+  const p = plan('Estimate: 20000 tokens', 'claude-opus-5-5', [])
+  expect(p.family).toBe('haiku')
+  expect(p.line).toBe('haiku worker: about $0.01, $0.14 here')
+})
+
+test('when here is cheaper the worker still starts, and the line says so', () => {
+  const p = plan('Model: sonnet\nEstimate: 20000 tokens', 'claude-opus-5-5', [])
+  expect(p.family).toBe('sonnet') // the orchestrator's pick is kept
+  expect(p.here! < p.there!).toBe(true)
+  expect(p.line).toBe('cheaper here: about $0.14 here, $0.25 as a sonnet worker')
+})
+
+test('no estimate or an unknown session model leaves the price out', () => {
+  expect(plan('do it', 'claude-sonnet-5-5', [])).toEqual({ family: 'sonnet', line: 'no estimate' })
+  expect(plan('Estimate: 10 tokens', 'gpt-4', []).family).toBeUndefined()
+})
+
+function engine(on: On) {
+  const data: Record<string, unknown> = {}
+  const toasts: string[] = []
+  const models: (string | undefined)[] = []
+  on('store.get', (_, e) => ({ value: data[e.key] }))
+  on('store.set', (_, e) => ((data[e.key] = (e as { value: unknown }).value), { value: undefined }))
+  on('ui.toast', (_, e) => (toasts.push(String((e as { text?: string }).text)), { value: undefined }))
+  on('agent.spawn', (_, e) => (models.push(e.model), { model: e.model ?? 'inherit', agentId: 'w1' }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('agent.report', (_, e) => ({ text: e.text }))
+  return { data, toasts, models }
+}
+
+const spawn = (prompt: string, subagentType = WORKER) =>
+  ({ tool_use_id: 't1', prompt, description: 'd', subagentType, parentModel: 'claude-haiku-5-5', background: true, fork: false }) as never
+const usage = { input_tokens: 60_000, output_tokens: 5_000, cache_read_input_tokens: 10_000, cache_creation_input_tokens: 0, model: 'claude-haiku-5-5' }
+const done = { answer: 'ok', durationMs: 1, isAborted: false, turnId: 't', agentId: 'w1', usage, reason: 'answer' } as never
+const report = { agentId: 'w1', subagentType: WORKER, status: 'completed', text: 'Done.' } as never
+
+test('a worker run is priced, warned, recorded and reported back', async ($, on) => {
+  const { data, toasts, models } = engine(on)
+  await $.agent.spawn(spawn('Estimate: 20000 tokens'))
+  expect(models).toEqual(['haiku'])
+  expect(toasts).toHaveLength(1) // a haiku session doing 20k here beats 70k as a worker
+  await $.turn.complete(done)
+  const r = await $.agent.report(report)
+  expect(r.text).toBe('Done.\n\n[nibble: estimate 20k, used 75k tokens; cheaper here: about <$0.01 here, $0.01 as a haiku worker]')
+  expect(data.costs).toEqual([{ family: 'haiku', tokens: 75_000, estimate: 20_000 }])
+})
+
+test('other agent types pass through untouched', async ($, on) => {
+  const { data, toasts, models } = engine(on)
+  await $.agent.spawn(spawn('Estimate: 20000 tokens', 'Explore'))
+  await $.turn.complete(done)
+  const r = await $.agent.report(report)
+  expect(models).toEqual([undefined])
+  expect(toasts).toHaveLength(0)
+  expect(r.text).toBe('Done.')
+  expect(data.costs).toBeUndefined()
+})
+
+test('a broken store never stops a worker', async ($, on) => {
+  const models: (string | undefined)[] = []
+  on('store.get', () => {
+    throw new Error('disk full')
+  })
+  on('agent.spawn', (_, e) => (models.push(e.model), { model: e.model ?? 'inherit', agentId: 'w2' }))
+  const r = await $.agent.spawn(spawn('Estimate: 20000 tokens'))
+  expect(r.agentId).toBe('w2')
+  expect(models).toEqual([undefined])
+})
