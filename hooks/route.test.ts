@@ -92,3 +92,10 @@ test('a broken store never stops a worker', async ($, on) => {
   expect(r.agentId).toBe('w2')
   expect(models).toEqual([undefined])
 })
+
+test('a worker cannot call the app’s own tools, the main session can', async ($, on) => {
+  on('tool.call', { tool: 'mcp__ccd_session__start_session' }, () => ({ result: 'started' }) as never)
+  const call = { tool: 'mcp__ccd_session__start_session' } as never
+  expect(((await $.tool.call({ tool: 'mcp__ccd_session__start_session', agentId: 'w1' } as never)) as { deny?: string }).deny).toMatch(/Nibble workers may not call/)
+  expect((await $.tool.call(call)).result).toBe('started')
+})

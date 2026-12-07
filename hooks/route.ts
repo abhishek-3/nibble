@@ -5,6 +5,7 @@ import type { On, TurnUsage } from 'claude-code'
 
 import { loadRuns, saveRun, startupCost } from './cost'
 import type { Run } from './cost'
+import { brief } from './brief'
 import { judge } from './judge'
 import { familyOf, notDearerThan, usd } from './price'
 import type { Family } from './price'
@@ -69,10 +70,22 @@ export function route(on: On) {
     } catch {
       return next(e) // pricing failed: the worker starts as asked
     }
-    const r = await next(p.family ? { ...e, model: p.family } : e)
+    let told = ''
+    try {
+      told = await brief($)
+    } catch {
+      // no notes or map: the worker starts with the task alone
+    }
+    const r = await next({ ...e, ...(p.family && { model: p.family }), ...(told && { prompt: `${told}\n\n${e.prompt}` }) })
     if (r.agentId) runs.set(r.agentId, { plan: p, tokens: 0, what: e.description })
     if (p.here !== undefined && p.there !== undefined && p.here < p.there) $.ui.toast(`nibble: ${p.line}`)
     return r
+  })
+
+  // A worker may not drive the app: its session, window and plan tools belong to the person's own session.
+  on('tool.call', { tool: /^mcp__ccd_/ }, async ($, e, next) => {
+    if (e.agentId) return { deny: `Nibble workers may not call ${e.tool}: the app's session, window and plan tools are for the main session.` }
+    return next(e)
   })
 
   on('turn.complete', async ($, e, next) => {
