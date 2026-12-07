@@ -7,6 +7,7 @@ import { recallTool, startRecall } from './recall'
 import { route } from './route'
 import { settingsText } from './settings'
 import { shelf, startShelf } from './shelf'
+import { traceHooks } from './trace'
 
 export const register: Register = (on, options) => {
   // One session.start for every part: the engine refuses a second unmatched hook on one event.
@@ -27,4 +28,5 @@ export const register: Register = (on, options) => {
   recallTool(on)
   route(on)
   shelf(on)
+  traceHooks(on)
 }

@@ -99,3 +99,12 @@ test('a worker cannot call the app’s own tools, the main session can', async (
   expect(((await $.tool.call({ tool: 'mcp__ccd_session__start_session', agentId: 'w1' } as never)) as { deny?: string }).deny).toMatch(/Nibble workers may not call/)
   expect((await $.tool.call(call)).result).toBe('started')
 })
+
+test('a worker cannot write into .nibble/, the main session and other paths are free', async ($, on) => {
+  on('tool.call', { tool: 'Write' }, () => ({ result: 'written' }) as never)
+  const w = (file_path: string, agentId?: string) => $.tool.call({ tool: 'Write', file_path, ...(agentId && { agentId }) } as never) as Promise<{ deny?: string; result?: unknown }>
+  expect((await w('/p/.nibble/notes.md', 'w1')).deny).toMatch(/may not write to \.nibble/)
+  expect((await w('C:\\p\\.nibble\\notes.md', 'w1')).deny).toMatch(/may not write to \.nibble/)
+  expect((await w('/p/.nibble/notes.md')).result).toBe('written')
+  expect((await w('/p/src/a.ts', 'w1')).result).toBe('written')
+})

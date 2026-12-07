@@ -2,6 +2,8 @@
 // so the model finds code without a search loop.
 import type { EngineInterface, On } from 'claude-code'
 
+import { linksAmong } from './links'
+
 export const TOOL = 'mcp__nibble__recall'
 const LINES = 40 // chunk size
 const OUT_CAP = 6_000 // characters returned
@@ -82,13 +84,7 @@ async function corpus($: EngineInterface): Promise<Chunk[]> {
   if (ls.exitCode !== 0) throw new Error(`no file list to search (git ls-files in ${root}: ${ls.stderr.trim().split('\n')[0] || `exit ${ls.exitCode}`}); recall needs a git repo`)
   const files = ls.stdout.split('\0').filter(f => f && SOURCE.test(f)).slice(0, MAX_FILES)
   // $.fs.read follows links: skip them so nothing outside the repo enters the results.
-  const folders = [...new Set(files.map(f => f.slice(0, f.lastIndexOf('/') + 1)))]
-  const links = new Set<string>()
-  await Promise.all(
-    folders.map(async d => {
-      for (const x of await $.fs.list(`${root}/${d}`).catch(() => [])) if (x.isLink) links.add(`${d}${x.name}`)
-    }),
-  )
+  const links = await linksAmong($, root, files)
   const found: Chunk[] = []
   const add = async (path: string, label: string) => {
     const text = await $.fs.read(path).catch(() => '')

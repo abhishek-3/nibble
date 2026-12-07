@@ -88,6 +88,14 @@ export function route(on: On) {
     return next(e)
   })
 
+  // The notes are written only by the orchestrator: a worker may not write into the project's .nibble folder.
+  on('tool.call', { tool: /^(Write|Edit|MultiEdit|NotebookEdit)$/ }, async ($, e, next) => {
+    const input = e as unknown as { file_path?: unknown; notebook_path?: unknown }
+    const path = String(input.file_path ?? input.notebook_path ?? '').replace(/\\/g, '/')
+    if (e.agentId && /(^|\/)\.nibble\//.test(path)) return { deny: 'Nibble workers may not write to .nibble/: end your report with NOTES: lines and the orchestrator will keep them.' }
+    return next(e)
+  })
+
   on('turn.complete', async ($, e, next) => {
     const r = await next(e)
     const o = e.agentId ? runs.get(e.agentId) : undefined

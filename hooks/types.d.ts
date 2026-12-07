@@ -1,6 +1,8 @@
 export type Told = 'open' | 'tight' | 'over'
 export type Row = { label: string; tokens: number; note?: string; flag?: true }
 
+export type TraceRow = { calls: number; tokens: number }
+
 declare module 'claude-code' {
   interface PluginState {
     nibble: {
@@ -8,6 +10,7 @@ declare module 'claude-code' {
       spent: Row[] // the biggest costs of this task
       avoided: Row[] // what the guards and the shelf kept out
       open: boolean // the receipt is open
+      trace: { byTool: Record<string, TraceRow>; byKey: Record<string, TraceRow>; byAgent: Record<string, TraceRow>; unused: string[]; trackedDays: number }
     }
   }
 }
