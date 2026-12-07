@@ -112,6 +112,7 @@ test("a worker's shell command may not name .nibble; the main session's may", as
   const worker = (command: string, tool = 'Bash') => $.tool.call({ tool, command, agentId: 'w1' } as never)
   expect((await worker('echo x >> .nibble/notes.md')).deny).toMatch(/may not touch \.nibble/)
   expect((await worker('Set-Content .NIBBLE\rubric.md x', 'PowerShell')).deny).toMatch(/may not touch \.nibble/)
+  for (const sneaky of ['x>.nibble/a', 'cat;.nibble/b', 'cp a $(pwd)/.nibble/c', 'tee <(.nibble/d)']) expect((await worker(sneaky)).deny).toMatch(/may not touch/)
   expect((await worker('cat src/nibble.ts')).deny).toBeUndefined()
   expect((await $.tool.call({ tool: 'Bash', command: 'cat .nibble/notes.md' } as never)).deny).toBeUndefined()
 })

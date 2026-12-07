@@ -96,10 +96,11 @@ export function route(on: On) {
   })
 
   // A worker's shell command may not name the .nibble folder either; it gets the notes in its brief and needs nothing else there.
+  // Any mention at all: shell syntax has too many ways around a path-boundary check.
   // limit: matches the command text, so a path built at run time (a variable, a glob) gets through; sandbox the worker if that shows up.
   on('tool.call', { tool: /^(Bash|PowerShell)$/ }, async ($, e, next) => {
     const command = String((e as unknown as { command?: unknown }).command ?? '')
-    if (e.agentId && /(^|[\s/\\'"=])\.nibble([\s/\\'"]|$)/i.test(command)) return { deny: 'Nibble workers may not touch .nibble/ from the shell: end your report with NOTES: lines and the orchestrator will keep them.' }
+    if (e.agentId && /\.nibble/i.test(command)) return { deny: 'Nibble workers may not touch .nibble/ from the shell: end your report with NOTES: lines and the orchestrator will keep them.' }
     return next(e)
   })
 
