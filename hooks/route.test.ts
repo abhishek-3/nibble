@@ -40,6 +40,11 @@ function engine(on: On) {
   on('store.set', (_, e) => ((data[e.key] = (e as { value: unknown }).value), { value: undefined }))
   on('ui.toast', (_, e) => (toasts.push(String((e as { text?: string }).text)), { value: undefined }))
   on('agent.spawn', (_, e) => (models.push(e.model), { model: e.model ?? 'inherit', agentId: 'w1' }))
+  on('session.repo', () => ({ value: null }))
+  on('session.cwd', () => ({ value: '/p' }))
+  on('fs.read', () => {
+    throw new Error('ENOENT') // no rubric
+  })
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('agent.report', (_, e) => ({ text: e.text }))
   return { data, toasts, models }

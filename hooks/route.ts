@@ -5,6 +5,7 @@ import type { On, TurnUsage } from 'claude-code'
 
 import { loadRuns, saveRun, startupCost } from './cost'
 import type { Run } from './cost'
+import { judge } from './judge'
 import { familyOf, notDearerThan, usd } from './price'
 import type { Family } from './price'
 import { addRow, k, money } from './receipt'
@@ -108,6 +109,12 @@ export function route(on: On) {
     if (r.consumed !== undefined) return r
     const used = tokens > 0 ? `, used ${k(tokens)} tokens` : ''
     const est = p.estimate !== undefined ? `estimate ${k(p.estimate)}${used}; ` : used ? `${used.slice(2)}; ` : ''
-    return { ...r, text: `${r.text}\n\n[nibble: ${est}${p.line}]` }
+    let verdict: string | undefined
+    try {
+      verdict = e.status === 'completed' ? await judge($, e.text, o.what, p.family) : undefined
+    } catch (err) {
+      verdict = `[nibble judge: skipped (${err instanceof Error ? err.message : String(err)}).]`
+    }
+    return { ...r, text: `${r.text}\n\n[nibble: ${est}${p.line}]${verdict ? `\n${verdict}` : ''}` }
   })
 }
