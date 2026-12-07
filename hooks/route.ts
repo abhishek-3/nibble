@@ -1,11 +1,16 @@
 // Break-even routing: price a `nibble:worker` here and as a worker, start it on the cheapest model,
 // and warn (never refuse) when doing the work here would have been cheaper.
+import { atom, update } from 'claude-code'
 import type { On, TurnUsage } from 'claude-code'
 
 import { loadRuns, saveRun, startupCost } from './cost'
 import type { Run } from './cost'
 import { familyOf, notDearerThan, usd } from './price'
 import type { Family } from './price'
+import { addRow, k, money } from './receipt'
+import type { Row } from './receipt'
+
+const spent = atom({ plugin: 'nibble', key: 'spent' } as const, [] as Row[]) // the band draws it; see band.tsx
 
 export const WORKER = 'nibble:worker'
 
@@ -17,8 +22,6 @@ export type Plan = {
   line: string
 }
 
-const money = (d: number) => (d < 0.01 ? '<$0.01' : `$${d.toFixed(2)}`)
-const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`)
 
 // "Estimate: 20,000 tokens" -> 20000. A missing or zero estimate gives undefined.
 export const readEstimate = (prompt: string): number | undefined => {
@@ -55,40 +58,52 @@ const total = (u: TurnUsage) => u.input_tokens + u.output_tokens + u.cache_read_
 
 export function route(on: On) {
   // shortcut: kept in module memory, so a plugin reload mid-run drops that run's numbers; move to $.state if that shows up.
-  const open = new Map<string, { plan: Plan; tokens: number }>()
+  const runs = new Map<string, { plan: Plan; tokens: number; what: string }>()
 
   on('agent.spawn', { subagentType: WORKER }, async ($, e, next) => {
     if (e.fork || e.resume || e.workflow) return next(e)
     let p: Plan
     try {
-      p = plan(e.prompt, e.parentModel, await loadRuns({ get: k => $.store.get(k), set: (k, v) => $.store.set(k, v) }))
+      p = plan(e.prompt, e.parentModel, await loadRuns({ get: key => $.store.get(key), set: (key, v) => $.store.set(key, v) }))
     } catch {
       return next(e) // pricing failed: the worker starts as asked
     }
     const r = await next(p.family ? { ...e, model: p.family } : e)
-    if (r.agentId) open.set(r.agentId, { plan: p, tokens: 0 })
+    if (r.agentId) runs.set(r.agentId, { plan: p, tokens: 0, what: e.description })
     if (p.here !== undefined && p.there !== undefined && p.here < p.there) $.ui.toast(`nibble: ${p.line}`)
     return r
   })
 
   on('turn.complete', async ($, e, next) => {
     const r = await next(e)
-    const o = e.agentId ? open.get(e.agentId) : undefined
+    const o = e.agentId ? runs.get(e.agentId) : undefined
     if (o && e.usage) o.tokens += total(e.usage)
     return r
   })
 
   on('agent.report', { subagentType: WORKER }, async ($, e, next) => {
     const r = await next(e)
-    const o = open.get(e.agentId)
+    const o = runs.get(e.agentId)
     if (!o) return r
-    open.delete(e.agentId)
+    runs.delete(e.agentId)
     const { plan: p, tokens } = o
     try {
       if (p.family && p.estimate !== undefined && tokens > 0 && e.status === 'completed')
-        await saveRun({ get: k => $.store.get(k), set: (k, v) => $.store.set(k, v) }, { family: p.family, tokens, estimate: p.estimate })
+        await saveRun({ get: key => $.store.get(key), set: (key, v) => $.store.set(key, v) }, { family: p.family, tokens, estimate: p.estimate })
     } catch {
       // the store failed: this run is not learned from, the report still goes out
+    }
+    if (e.status === 'completed' && tokens > 0) {
+      try {
+        const extra = p.family && p.here !== undefined ? usd(p.family, tokens) - p.here : 0
+        await update($, spent, rows => {
+          const row: Row = { label: `worker "${o.what}" (${p.family ?? 'session model'})`, tokens, ...(p.estimate !== undefined && { note: `est. ${k(p.estimate)}` }) }
+          const added = addRow(rows, row)
+          return extra >= 0.005 ? addRow(added, { label: '1 worker cost more than doing it here', tokens: 0, note: `+$${extra.toFixed(2)}`, flag: true }) : added
+        })
+      } catch {
+        // the receipt is not updated: the report still goes out
+      }
     }
     if (r.consumed !== undefined) return r
     const used = tokens > 0 ? `, used ${k(tokens)} tokens` : ''

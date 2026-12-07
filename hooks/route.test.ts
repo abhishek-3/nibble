@@ -34,6 +34,8 @@ function engine(on: On) {
   const data: Record<string, unknown> = {}
   const toasts: string[] = []
   const models: (string | undefined)[] = []
+  on('state.get', (_, e) => ({ value: { value: data['state:' + e.key], version: 1 } }))
+  on('state.set', (_, e) => ((data['state:' + e.key] = (e as { value: unknown }).value), { value: { isSet: true, version: 2 } }))
   on('store.get', (_, e) => ({ value: data[e.key] }))
   on('store.set', (_, e) => ((data[e.key] = (e as { value: unknown }).value), { value: undefined }))
   on('ui.toast', (_, e) => (toasts.push(String((e as { text?: string }).text)), { value: undefined }))
@@ -58,6 +60,10 @@ test('a worker run is priced, warned, recorded and reported back', async ($, on)
   const r = await $.agent.report(report)
   expect(r.text).toBe('Done.\n\n[nibble: estimate 20k, used 75k tokens; cheaper here: about <$0.01 here, $0.01 as a haiku worker]')
   expect(data.costs).toEqual([{ family: 'haiku', tokens: 75_000, estimate: 20_000 }])
+  expect(data['state:spent']).toEqual([
+    { label: '1 worker cost more than doing it here', tokens: 0, note: '+$0.01', flag: true },
+    { label: 'worker "d" (haiku)', tokens: 75_000, note: 'est. 20k' },
+  ])
 })
 
 test('other agent types pass through untouched', async ($, on) => {
