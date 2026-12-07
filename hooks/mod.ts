@@ -6,6 +6,7 @@ import { budget, startBudget } from './budget'
 import { recallTool, startRecall } from './recall'
 import { route } from './route'
 import { settingsText } from './settings'
+import { rules } from './rules'
 import { shelf, startShelf } from './shelf'
 import { traceHooks } from './trace'
 
@@ -26,6 +27,7 @@ export const register: Register = (on, options) => {
   band(on)
   budget(on)
   recallTool(on)
+  rules(on)
   route(on)
   shelf(on)
   traceHooks(on)

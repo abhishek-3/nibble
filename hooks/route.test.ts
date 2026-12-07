@@ -105,6 +105,8 @@ test('a worker cannot write into .nibble/, the main session and other paths are 
   const w = (file_path: string, agentId?: string) => $.tool.call({ tool: 'Write', file_path, ...(agentId && { agentId }) } as never) as Promise<{ deny?: string; result?: unknown }>
   expect((await w('/p/.nibble/notes.md', 'w1')).deny).toMatch(/may not write to \.nibble/)
   expect((await w('C:\\p\\.nibble\\notes.md', 'w1')).deny).toMatch(/may not write to \.nibble/)
+  expect((await w('/p/.NIBBLE/notes.md', 'w1')).deny).toMatch(/may not write to \.nibble/)
+  expect((await w('/p/.nibble', 'w1')).deny).toMatch(/may not write to \.nibble/)
   expect((await w('/p/.nibble/notes.md')).result).toBe('written')
   expect((await w('/p/src/a.ts', 'w1')).result).toBe('written')
 })

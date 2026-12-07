@@ -2,7 +2,7 @@
 // so the model finds code without a search loop.
 import type { EngineInterface, On } from 'claude-code'
 
-import { linksAmong } from './links'
+import { linkedPaths } from './links'
 
 export const TOOL = 'mcp__nibble__recall'
 const LINES = 40 // chunk size
@@ -84,13 +84,13 @@ async function corpus($: EngineInterface): Promise<Chunk[]> {
   if (ls.exitCode !== 0) throw new Error(`no file list to search (git ls-files in ${root}: ${ls.stderr.trim().split('\n')[0] || `exit ${ls.exitCode}`}); recall needs a git repo`)
   const files = ls.stdout.split('\0').filter(f => f && SOURCE.test(f)).slice(0, MAX_FILES)
   // $.fs.read follows links: skip them so nothing outside the repo enters the results.
-  const links = await linksAmong($, root, files)
+  const isLinked = await linkedPaths($, root, files)
   const found: Chunk[] = []
   const add = async (path: string, label: string) => {
     const text = await $.fs.read(path).catch(() => '')
     if (text.length <= MAX_BYTES) found.push(...chunk(label, text))
   }
-  await Promise.all(files.filter(f => !links.has(f)).map(f => add(`${root}/${f}`, f)))
+  await Promise.all(files.filter(f => !isLinked(f)).map(f => add(`${root}/${f}`, f)))
   // This session's shelf only: other sessions' outputs stay out.
   const short = (await $.session.id()).slice(0, 8)
   const shelf = `${root}/.nibble/shelf/${short}`

@@ -1,6 +1,20 @@
 Nibble shows what your Claude Code session spends, and warns when a helper agent on a cheaper model would cost less than doing the work here.
 
-Status: under construction. Built so far: the price table, the startup-cost store, the break-even spawn warning, the budget (`/nibble-budget`), the receipt band and the shelf (old tool output swapped for stubs at compaction, `fetch` gets it back). Guards, worker support and commands come next (see `SPEC.md`).
+## What it is
+
+A small cost accountant for Claude Code sessions. It does not make the model smarter or its answers shorter by magic. It does five things:
+
+- **Prices a worker before it starts.** `/nibble:go` splits a task, estimates each chunk, and compares the cost of doing it here with the cost of a worker on a cheaper model (a worker spends about 50k tokens before it starts, and Nibble learns the real figure from your past runs). The worker starts on the cheapest model no dearer than yours. If doing it here would have been cheaper, the worker still starts and you get a warning with both numbers.
+- **Optional budget.** `/nibble-budget 5` sets one. There is no default. At 50% and 85% the model gets one advice line. Nothing is ever blocked.
+- **Receipt band.** One line above the prompt: spend, budget meter, context. `Receipt` opens the biggest costs and what was avoided. `Trace` shows tokens by tool, file, command and agent, and connectors you have not used in 14 days.
+- **Shelf.** At compaction, old tool output is swapped for a short stub and stored in `.nibble/shelf/`. The `fetch` tool gets it back exact. No model call.
+- **Guards.** A note when a whole big file is read or the same range is read twice, and a question before a write that holds a key. They never refuse a read.
+
+It also gives workers a brief (your notes and a repo map), a `recall` search tool, and a second-model check against `.nibble/rubric.md` when you keep one.
+
+## What it does not claim
+
+Short answers and cheaper models for subagents are common practice. Nibble's part is the arithmetic: it prices the choice with your own measured numbers and shows the receipt.
 
 ## Install
 
@@ -8,15 +22,32 @@ Status: under construction. Built so far: the price table, the startup-cost stor
 claude --plugin-dir .
 ```
 
+## Commands
+
+- `/nibble:go <task>` prices the task, does small chunks here, starts workers for big ones, and reviews the result.
+- `/nibble-budget <usd|off>` sets, shows or clears the budget.
+- `/nibble:handoff` writes or updates `HANDOFF.md`.
+
 ## Options
 
-- `bigReadKb` (default 30): a read of a file bigger than this gets a one-line warning. Nothing is ever blocked.
+- `bigReadKb` (default 30): a read of a file bigger than this gets a one-line note. Nothing is blocked.
+
+## Files Nibble writes
+
+- `.nibble/shelf/` shelved tool output (ignored by git), deleted after 7 days unused.
+- `.nibble/notes.md` and `.nibble/rubric.md` are yours: the orchestrator keeps the notes, you write the rubric.
+- `~/.claude/nibble/` guard memory and the `bigReadKb` setting.
+
+## Status
+
+Under construction. Evals and live checks are still to do; see `SPEC.md`.
 
 ## Test
 
 ```
 claude plugin test .
 claude plugin validate .
+node tests/guards.test.js
 ```
 
 ## License

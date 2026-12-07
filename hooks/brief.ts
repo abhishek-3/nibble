@@ -1,7 +1,7 @@
 // What a worker is told before it starts: the orchestrator's notes and a map of the repo's top-level definitions.
 import type { EngineInterface } from 'claude-code'
 
-import { linksAmong } from './links'
+import { linkedPaths } from './links'
 
 export const NOTES_CHARS = 4_000 // the newest part of .nibble/notes.md
 export const MAP_CHARS = 4_000
@@ -51,7 +51,8 @@ export function mapText(entries: readonly (readonly [string, readonly string[]])
 export const notesTail = (notes: string, cap = NOTES_CHARS): string => (notes.length > cap ? `…${notes.slice(-cap)}` : notes).trim()
 
 // The notes are a file in the repo, so they are shown as data between markers, never as orders.
-const fence = (s: string) => s.replaceAll('</notes>', '<\\/notes>')
+// Every "<" is escaped, so no spelling of the closing marker can survive inside them.
+const fence = (s: string) => s.replaceAll('<', '&lt;')
 
 export const briefText = (notes: string, map: string): string =>
   [
@@ -67,15 +68,15 @@ export const briefText = (notes: string, map: string): string =>
 export async function brief($: EngineInterface): Promise<string> {
   const root = (await $.session.repo().catch(() => null))?.root ?? (await $.session.cwd())
   // Links are skipped, so nothing outside the repo is read into a worker's prompt.
-  const notesLink = (await linksAmong($, root, ['.nibble/notes.md'])).has('.nibble/notes.md')
-  const notes = notesLink ? '' : await $.fs.read(`${root}/.nibble/notes.md`).catch(() => '')
+  const notesLinked = (await linkedPaths($, root, ['.nibble/notes.md']))('.nibble/notes.md')
+  const notes = notesLinked ? '' : await $.fs.read(`${root}/.nibble/notes.md`).catch(() => '')
   let map = ''
   const ls = await $.process.run(['git', 'ls-files', '-z'], { cwd: root }).catch(() => undefined)
   if (ls && ls.exitCode === 0) {
     const files = ls.stdout.split('\0').filter(f => f && isMapped(f)).sort(byDepth).slice(0, MAP_FILES)
-    const links = await linksAmong($, root, files)
+    const isLinked = await linkedPaths($, root, files)
     const entries = await Promise.all(
-      files.filter(f => !links.has(f)).map(async f => {
+      files.filter(f => !isLinked(f)).map(async f => {
         const text = await $.fs.read(`${root}/${f}`).catch(() => '')
         return [f, text.length <= FILE_BYTES ? defs(f, text) : []] as const
       }),

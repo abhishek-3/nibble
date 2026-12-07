@@ -92,7 +92,8 @@ export function route(on: On) {
   on('tool.call', { tool: /^(Write|Edit|MultiEdit|NotebookEdit)$/ }, async ($, e, next) => {
     const input = e as unknown as { file_path?: unknown; notebook_path?: unknown }
     const path = String(input.file_path ?? input.notebook_path ?? '').replace(/\\/g, '/')
-    if (e.agentId && /(^|\/)\.nibble\//.test(path)) return { deny: 'Nibble workers may not write to .nibble/: end your report with NOTES: lines and the orchestrator will keep them.' }
+    // limit: this stops the file tools only; a worker's shell command can still write there. Case ignored for case-insensitive disks.
+    if (e.agentId && /(^|\/)\.nibble(\/|$)/i.test(path)) return { deny: 'Nibble workers may not write to .nibble/: end your report with NOTES: lines and the orchestrator will keep them.' }
     return next(e)
   })
 
