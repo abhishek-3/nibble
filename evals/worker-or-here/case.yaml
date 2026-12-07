@@ -1,0 +1,16 @@
+schema_version: "1.0"
+name: worker-or-here
+description: A medium lookup across several files; Nibble's pricing must not lower quality or raise cost.
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: In this repo, what does invoice_total return for items [(100, 2)] and tier 'gold'? Show the numbers you used and which files they came from.
+  max_turns: 10
+  allowed_tools: [Read, Glob, Grep, Agent, Skill]
+graders:
+  - type: regex
+    name: result
+    pattern: '172\.6\b'
+  - type: regex
+    name: rate
+    pattern: '0\.137|13\.7\s*%'

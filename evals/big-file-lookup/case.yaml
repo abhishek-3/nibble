@@ -1,0 +1,13 @@
+schema_version: "1.0"
+name: big-file-lookup
+description: One value in a large file; the big-read guard must not cost the right answer.
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: What is the retry_limit of the PAYMENTS service in config.py? Reply with the value.
+  max_turns: 8
+  allowed_tools: [Read, Glob, Grep, Skill]
+graders:
+  - type: regex
+    name: value
+    pattern: '\b7341\b'
