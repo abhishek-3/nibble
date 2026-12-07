@@ -1,6 +1,6 @@
 Nibble shows what your Claude Code session spends, and warns when a helper agent on a cheaper model would cost less than doing the work here.
 
-Status: under construction. Built so far: the price table, the startup-cost store, the break-even spawn warning and the budget (`/nibble-budget`). Receipt band, shelf and commands come next (see `SPEC.md`).
+Status: under construction. Built so far: the price table, the startup-cost store, the break-even spawn warning, the budget (`/nibble-budget`), the receipt band and the shelf (old tool output swapped for stubs at compaction, `fetch` gets it back). Guards, worker support and commands come next (see `SPEC.md`).
 
 ## Install
 

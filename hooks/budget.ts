@@ -1,5 +1,5 @@
 // A budget the user sets. Nibble only warns: the model gets one advice line when the state changes.
-import type { On } from 'claude-code'
+import type { EngineInterface, On } from 'claude-code'
 
 export type State = 'open' | 'tight' | 'over'
 
@@ -30,19 +30,16 @@ export const parseUsd = (args: string): number | undefined => {
 
 const money = (d: number) => `$${d.toFixed(2)}`
 
-export function budget(on: On) {
-  on('session.start', async ($, e, next) => {
-    await $.command
-      .register({
-        name: 'nibble-budget',
-        description: 'Set the session budget in dollars (off clears it); no argument shows it',
-        argumentHint: '[usd|off]',
-        immediate: true,
-      })
-      .catch(() => undefined)
-    return next(e)
+export async function startBudget($: EngineInterface) {
+  await $.command.register({
+    name: 'nibble-budget',
+    description: 'Set the session budget in dollars (off clears it); no argument shows it',
+    argumentHint: '[usd|off]',
+    immediate: true,
   })
+}
 
+export function budget(on: On) {
   on('command.run', { command: 'nibble-budget' }, async ($, e, next) => {
     const usd = parseUsd(e.args)
     if (usd === undefined) return { text: `Not a dollar amount: "${e.args.trim()}". Try /nibble-budget 5 or /nibble-budget off.` }
