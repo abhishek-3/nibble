@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.7.2
+
+- Workers pane Nibs drop the darkening filter: the tennis colours as given. The Haiku and Fable faces read clearly again.
+
 ## 1.7.1
 
-- Workers pane Nibs are smaller (32px) and matte, in a tennis palette: Wimbledon green Haiku, tennis-ball yellow Sonnet, clay orange Opus, US Open blue Fable. The band above the prompt keeps its colours.
+- Workers pane Nibs are smaller (32px), in a flat tennis palette: Wimbledon green Haiku, tennis-ball yellow Sonnet, clay orange Opus, US Open blue Fable. The band above the prompt keeps its colours.
 
 ## 1.7.0
 

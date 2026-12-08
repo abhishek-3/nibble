@@ -104,7 +104,7 @@ export function crew(on: On) {
       const meta = [...(share !== undefined ? [`ctx ${Math.round(share * 100)}%`] : []), `${k(a.tokenCount)} tok`, ...(a.cost ? [money(a.cost.usd)] : []), elapsed(end - a.startTime)].join('  ·  ')
       return (
         <Box key={a.id} flexDirection="row" alignItems="center" gap={1} paddingY={1}>
-          {Svg ? <Svg source={mascot(mood, color, (i % 4) * 0.15, a.effort, false, true)} alt={`${a.description}: ${a.status}`} width={32} height={32} /> : <Text color={color}>{textMascot(mood, t + i)}</Text>}
+          {Svg ? <Svg source={mascot(mood, color, (i % 4) * 0.15, a.effort)} alt={`${a.description}: ${a.status}`} width={32} height={32} /> : <Text color={color}>{textMascot(mood, t + i)}</Text>}
           <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={0}>
             <Text weight="semibold" wrap="truncate-end">{a.description || a.label}</Text>
             <Text wrap="truncate-end">
