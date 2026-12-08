@@ -3,6 +3,7 @@ import type { TestBody } from 'claude-code/testing'
 
 import { addRow, headline, meter, rowText, top } from './receipt'
 import type { Row } from './receipt'
+import { switchedOn } from './testkit'
 
 const BAND = {
   plugin: 'nibble',
@@ -45,6 +46,7 @@ function world(on: Parameters<TestBody>[1], state: Record<string, unknown>, spen
 }
 
 test('the band shows one line, and the receipt opens to the Spent and Avoided lists', async ($, on) => {
+  switchedOn(on)
   const state: Record<string, unknown> = { budget: { usd: 1, told: 'open' }, spent: [{ label: 'Read hooks/x.ts', tokens: 12_000 }], avoided: [] }
   world(on, state)
   const closed = await $.ui.mount({ ...BAND, surface: 'desktop' })
@@ -61,6 +63,7 @@ test('the band shows one line, and the receipt opens to the Spent and Avoided li
 })
 
 test('over budget the line takes the error colour; tight takes the warning colour', async ($, on) => {
+  switchedOn(on)
   world(on, { budget: { usd: 1, told: 'over' } }, 0.9)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect((await ui.find({ type: 'Text', text: '$0.90' }))?.props.color).toBe('error')
@@ -68,6 +71,7 @@ test('over budget the line takes the error colour; tight takes the warning colou
 })
 
 test('the terminal keeps the one text line, and running workers add a chip that opens the Workers pane', async ($, on) => {
+  switchedOn(on)
   const opened: string[] = []
   world(on, { budget: { usd: 1, told: 'open' } }, 0.42, [{ id: 'a1', kind: 'local_agent', status: 'running' }, { id: 'a2', kind: 'local_agent', status: 'completed' }])
   on('ui.open', (_, e) => (opened.push(String((e as { id?: string }).id)), { value: { isPlaced: true } }) as never)
@@ -79,6 +83,7 @@ test('the terminal keeps the one text line, and running workers add a chip that 
 })
 
 test('a big tool result becomes a Spent row and a small one does not', async ($, on) => {
+  switchedOn(on)
   const state: Record<string, unknown> = {}
   world(on, state)
   let text = 'x'.repeat(40_000)

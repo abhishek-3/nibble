@@ -13,7 +13,12 @@ const config = fs.mkdtempSync(path.join(os.tmpdir(), 'nb-config-'))
 const env = { ...process.env, CLAUDE_CONFIG_DIR: config }
 let n = 0
 let session = 's0'
-const hook = input => spawnSync(process.execPath, [script], { input: JSON.stringify({ session_id: session, cwd: work, ...input }), encoding: 'utf8', env }).stdout
+// /nibble:go writes a flag file per session; sessions named "off-…" never get one.
+const switchOn = id => (fs.mkdirSync(path.join(config, 'nibble', 'on'), { recursive: true }), fs.writeFileSync(path.join(config, 'nibble', 'on', id), 'on\n'))
+const hook = input => {
+  if (!session.startsWith('off')) switchOn(session)
+  return spawnSync(process.execPath, [script], { input: JSON.stringify({ session_id: session, cwd: work, ...input }), encoding: 'utf8', env }).stdout
+}
 
 const big = path.join(work, 'big.js')
 fs.writeFileSync(big, 'x'.repeat(40_000))
@@ -77,6 +82,13 @@ check('a write holding a key asks; a clean write and a look-alike name pass', ()
 check('bad or empty input does nothing', () => {
   assert.strictEqual(spawnSync(process.execPath, [script], { input: 'not json', encoding: 'utf8', env }).stdout, '')
   assert.strictEqual(hook({}), '')
+})
+
+check('before /nibble:go a session gets nothing, not even the key check', () => {
+  session = 'off-1'
+  assert.strictEqual(read(big), '')
+  assert.strictEqual(hook({ hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: 'a.js', content: 'k="AKIA' + 'ABCDEFGHIJKLMNOP"' } }), '')
+  assert.ok(!fs.existsSync(path.join(config, 'nibble', 'sessions', 'off-1.json')))
 })
 
 check('session memory is under the config folder', () => {

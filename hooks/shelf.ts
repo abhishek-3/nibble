@@ -4,6 +4,7 @@ import { atom, update, read } from 'claude-code'
 import type { EngineInterface, On, SessionMessage } from 'claude-code'
 
 import { addRow, type Row } from './receipt'
+import { isOn } from './gate'
 
 export const TOOL = 'mcp__nibble__fetch'
 const AGE_TURNS = 3 // a result is shelved once this many user prompts came after it
@@ -229,6 +230,7 @@ export async function fetchShelved($: EngineInterface, id: string, around?: stri
 
 export function shelf(on: On) {
   on('session.compact', async ($, c, next) => {
+    if (!(await isOn($))) return next(c) // off until /nibble:go
     if (c.agentId || c.trigger === 'precompute') return next(c)
     let p: Awaited<ReturnType<typeof shelve>>
     try {
@@ -257,6 +259,7 @@ export function shelf(on: On) {
 
   // Hash a file when it is read, so a fetch can tell the file changed since.
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
+    if (!(await isOn($))) return next(e) // off until /nibble:go
     const r = await next(e)
     try {
       const file = (e as unknown as { file_path?: unknown }).file_path
@@ -272,6 +275,7 @@ export function shelf(on: On) {
 
   // Long command output: keep both ends, shelve the whole of it. Failed, cut-off and background runs stay as they are.
   on('tool.call', { tool: 'Bash' }, async ($, call, next) => {
+    if (!(await isOn($))) return next(call) // off until /nibble:go
     const r = await next(call)
     if (r.deny !== undefined || r.isError) return r
     const res = r.result as { stdout?: unknown; interrupted?: boolean; isImage?: boolean; stdoutHoldsOutputEnd?: boolean; backgroundTaskId?: string; persistedOutputPath?: string }

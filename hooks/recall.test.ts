@@ -2,6 +2,7 @@ import { test, expect } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { bm25, chunk, rank, render, terms } from './recall'
+import { switchedOn } from './testkit'
 
 test('terms split camelCase and lowercase; chunks are 40 lines with 1-based ranges', () => {
   expect(terms('readFileSync(path)')).toEqual(['read', 'file', 'sync', 'path'])
@@ -43,6 +44,7 @@ function world(on: On, files: Record<string, string>, tracked: string[], exitCod
 }
 
 test('recall finds code, skips links and non-source files, and reads this session’s shelf', async ($, on) => {
+  switchedOn(on)
   world(on, { '/p/a.ts': 'export function parseInvoice() {}', '/p/notes.bin': 'parseInvoice', '/p/evil.ts': 'parseInvoice secret', '/p/.nibble/shelf/abcd1234/s-abcd1234-1.txt': 'parseInvoice output' }, ['a.ts', 'notes.bin', 'evil.ts'])
   const text = String((await $.tool.call({ tool: 'mcp__nibble__recall', query: 'parseInvoice' } as never)).result)
   expect(text).toContain('a.ts:1-1')
@@ -52,6 +54,7 @@ test('recall finds code, skips links and non-source files, and reads this sessio
 })
 
 test('outside a git repo it says so, and an empty query asks for words', async ($, on) => {
+  switchedOn(on)
   world(on, {}, [], 128)
   expect(String((await $.tool.call({ tool: 'mcp__nibble__recall', query: 'x' } as never)).result)).toMatch(/recall failed: no file list to search .*recall needs a git repo/)
   expect(String((await $.tool.call({ tool: 'mcp__nibble__recall', query: '  ' } as never)).result)).toMatch(/Give a query/)

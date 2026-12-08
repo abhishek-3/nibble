@@ -4,6 +4,7 @@ import { atom, update, read } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import { k } from './receipt'
+import { isOn } from './gate'
 
 export const PANE = 'nibble-trace'
 export const STALE_DAYS = 14
@@ -69,12 +70,14 @@ async function stamp($: EngineInterface, called: Iterable<string>) {
 export function traceHooks(on: On) {
   const called = new Set<string>() // connectors and plugins called since the last stamp
 
-  on('skill.prompt', { skill: /^/ }, ($, e, next) => {
+  on('skill.prompt', { skill: /^/ }, async ($, e, next) => {
+    if (!(await isOn($))) return next(e) // off until /nibble:go
     if (e.pluginName) called.add(`skills ${e.pluginName}`)
     return next(e)
   })
 
   on('tool.call', { tool: /^/ }, async ($, e, next) => {
+    if (!(await isOn($))) return next(e) // off until /nibble:go
     const r = await next(e)
     // After next(e): nothing below may throw, or the tool would run twice.
     try {
@@ -92,6 +95,7 @@ export function traceHooks(on: On) {
 
   // A matcher of its own: route.ts hooks turn.complete without one.
   on('turn.complete', { turnId: /^/ }, async ($, e, next) => {
+    if (!(await isOn($))) return next(e) // off until /nibble:go
     const r = await next(e)
     try {
       if (e.agentId === undefined) {

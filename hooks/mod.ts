@@ -1,9 +1,10 @@
-// The plugin's one hooks module. Each later step adds its part here.
-import type { Register as Plugin } from 'claude-code'
+// The plugin's one hooks module. Nibble is off in a session until /nibble:go switches it on (gate.ts).
+import type { EngineInterface, Register as Plugin } from 'claude-code'
 
 import { band } from './band'
 import { crew } from './crew'
 import { budget, startBudget } from './budget'
+import { homeOf, isOn, switchOn } from './gate'
 import { recallTool, startRecall } from './recall'
 import { route } from './route'
 import { settingsText } from './settings'
@@ -11,20 +12,32 @@ import { rules } from './rules'
 import { shelf, startShelf } from './shelf'
 import { traceHooks } from './trace'
 
-export const register: Plugin =(on, config) => {
+// Registers the command and tools, and writes the settings the guards script reads.
+async function start($: EngineInterface, config: unknown) {
+  await startBudget($).catch(() => undefined)
+  await startShelf($).catch(() => undefined)
+  await startRecall($).catch(() => undefined)
+  await $.fs.write(`${await homeOf($)}/nibble/settings.json`, settingsText(config as Record<string, unknown>)).catch(() => undefined)
+}
+
+export const register: Plugin = (on, config) => {
   // One session.start for every part: the engine refuses a second unmatched hook on one event.
+  // A resumed session that was already on comes back on.
   on('session.start', async ($, started, next) => {
-    await startBudget($).catch(() => undefined)
-    await startShelf($).catch(() => undefined)
-    await startRecall($).catch(() => undefined)
-    try {
-      const home = (await $.env.get('CLAUDE_CONFIG_DIR')) ?? `${(await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')) ?? ''}/.claude`
-      await $.fs.write(`${home}/nibble/settings.json`, settingsText(config as Record<string, unknown>))
-    } catch {
-      // the guards script then uses its default
-    }
+    if (await isOn($).catch(() => false)) await start($, config)
     return next(started)
   })
+
+  // /nibble:go switches Nibble on for the rest of this session.
+  on('skill.prompt', { skill: /(^|:)go$/ }, async ($, e, next) => {
+    if (e.pluginName === 'nibble' && !(await isOn($).catch(() => false))) {
+      await switchOn($).catch(() => undefined)
+      await start($, config)
+    }
+    return next(e)
+  })
+
+  // Each hook below checks isOn first and passes the event on untouched while Nibble is off.
   band(on)
   crew(on)
   budget(on)

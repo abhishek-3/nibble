@@ -11,6 +11,7 @@ import { familyOf, notDearerThan, usd } from './price'
 import type { Family } from './price'
 import { addRow, k, money } from './receipt'
 import type { Row } from './receipt'
+import { isOn } from './gate'
 
 const spent = atom({ plugin: 'nibble', key: 'spent' } as const, [] as Row[]) // the band draws it; see band.tsx
 
@@ -61,6 +62,7 @@ export function route(on: On) {
   const runs = new Map<string, { plan: Plan; what: string }>()
 
   on('agent.spawn', { subagentType: WORKER }, async ($, e, next) => {
+    if (!(await isOn($))) return next(e) // off until /nibble:go
     if (e.fork || e.resume || e.workflow) return next(e)
     let p: Plan
     try {
@@ -82,12 +84,14 @@ export function route(on: On) {
 
   // A worker may not drive the app: its session, window and plan tools belong to the person's own session.
   on('tool.call', { tool: /^mcp__ccd_/ }, async ($, e, next) => {
+    if (!(await isOn($))) return next(e) // off until /nibble:go
     if (e.agentId) return { deny: `Nibble workers may not call ${e.tool}: the app's session, window and plan tools are for the main session.` }
     return next(e)
   })
 
   // The notes are written only by the orchestrator: a worker may not write into the project's .nibble folder.
   on('tool.call', { tool: /^(Write|Edit|MultiEdit|NotebookEdit)$/ }, async ($, e, next) => {
+    if (!(await isOn($))) return next(e) // off until /nibble:go
     const input = e as unknown as { file_path?: unknown; notebook_path?: unknown }
     const path = String(input.file_path ?? input.notebook_path ?? '').replace(/\\/g, '/')
     // Case ignored for case-insensitive disks.
@@ -99,12 +103,14 @@ export function route(on: On) {
   // Any mention at all: shell syntax has too many ways around a path-boundary check.
   // limit: matches the command text, so a path built at run time (a variable, a glob) gets through; sandbox the worker if that shows up.
   on('tool.call', { tool: /^(Bash|PowerShell)$/ }, async ($, e, next) => {
+    if (!(await isOn($))) return next(e) // off until /nibble:go
     const command = String((e as unknown as { command?: unknown }).command ?? '')
     if (e.agentId && /\.nibble/i.test(command)) return { deny: 'Nibble workers may not touch .nibble/ from the shell: end your report with NOTES: lines and the orchestrator will keep them.' }
     return next(e)
   })
 
   on('agent.report', { subagentType: WORKER }, async ($, e, next) => {
+    if (!(await isOn($))) return next(e) // off until /nibble:go
     const r = await next(e)
     const o = runs.get(e.agentId)
     if (!o) return r

@@ -2,6 +2,7 @@ import { test, expect } from 'claude-code/testing'
 
 import { biggest, keyOf, record, STALE_DAYS, tally } from './trace'
 import type { Trace } from './trace'
+import { switchedOn } from './testkit'
 
 const DAY = 86_400_000
 
@@ -35,6 +36,7 @@ test('a connector idle for 14 days is listed, a called one is not, and tracking 
 })
 
 test('the pane lists the biggest tools and files; with no calls it says so', async ($, on) => {
+  switchedOn(on)
   const state: Record<string, unknown> = {}
   on('state.get', (_, e) => ({ value: { value: state[e.key], version: 1 } }))
   on('state.set', (_, e) => ((state[e.key] = (e as { value: unknown }).value), { value: { isSet: true, version: 2 } }))

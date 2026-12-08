@@ -18,6 +18,8 @@ const tool = input.tool_name
 const args = input.tool_input || {}
 const home = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')
 const dir = path.join(home, 'nibble')
+// Off until /nibble:go writes this session's flag file.
+if (!input.session_id || !fs.existsSync(path.join(dir, 'on', path.basename(String(input.session_id))))) process.exit(0)
 
 // Read-only tools write nothing; these formats the Read tool turns into pictures or pages, so file size says nothing about tokens.
 const NOT_TEXT = /\.(png|jpe?g|gif|webp|bmp|ico|pdf|ipynb)$/i

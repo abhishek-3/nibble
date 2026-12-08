@@ -2,6 +2,7 @@ import { test, expect } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { criteriaFor, judgeFor, parseVerdict, summary } from './judge'
+import { switchedOn } from './testkit'
 
 const RUBRIC = ['# Rubric', '## all', '- No keys in code', '## api client', '- Retries on 429', '## docs', '- README updated'].join('\n')
 
@@ -44,6 +45,7 @@ const spawn = { tool_use_id: 't', prompt: 'Estimate: 20000 tokens', description:
 const report = { agentId: 'w1', subagentType: 'nibble:worker', status: 'completed', text: 'Added retries.' } as never
 
 test('a failed check by another family reaches the report', async ($, on) => {
+  switchedOn(on)
   const verdict = { verdict: 'fail', criteria: [{ criterion: 'No keys in code', pass: true, evidence: 'none' }, { criterion: 'Retries on 429', pass: false, evidence: 'no backoff' }], fix: 'Add backoff.' }
   const asked = world(on, RUBRIC, { isAnswered: true, text: JSON.stringify(verdict), model: 'sonnet', usage: { input_tokens: 1, output_tokens: 1 } })
   await $.agent.spawn(spawn) // an Opus session with 20k of work starts a haiku worker
@@ -57,6 +59,7 @@ test('a failed check by another family reaches the report', async ($, on) => {
 })
 
 test('no rubric means no judge call', async ($, on) => {
+  switchedOn(on)
   const asked = world(on, undefined, { isAnswered: false, reason: 'api-error', status: 400 })
   await $.agent.spawn(spawn)
   expect((await $.agent.report(report)).text).not.toContain('judge')
@@ -64,6 +67,7 @@ test('no rubric means no judge call', async ($, on) => {
 })
 
 test('a call that fails says there is no verdict, with the status', async ($, on) => {
+  switchedOn(on)
   world(on, RUBRIC, { isAnswered: false, reason: 'api-error', status: 400 })
   await $.agent.spawn(spawn)
   expect((await $.agent.report(report)).text).toContain('[nibble judge · sonnet: no verdict (api-error 400); check this work yourself.]')

@@ -2,6 +2,7 @@ import { test, expect } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { briefText, byDepth, defs, mapText, notesTail } from './brief'
+import { switchedOn } from './testkit'
 
 test('top-level definitions are found per language, in order, without duplicates', () => {
   expect(defs('a.ts', ['export function parse() {}', '  function inner() {}', 'export default class Invoice {}', 'export const MAX = 3', 'type Row = {}', 'function parse() {}'].join('\n'))).toEqual(['parse', 'Invoice', 'MAX', 'Row'])
@@ -54,6 +55,7 @@ function world(on: On, files: Record<string, string>, tracked: string[], links: 
 }
 
 test('a worker prompt starts with the notes and the repo map', async ($, on) => {
+  switchedOn(on)
   const seen = world(on, { '/p/.nibble/notes.md': 'db is sqlite', '/p/src/a.ts': 'export function parse() {}', '/p/README.md': 'def not_code' }, ['src/a.ts', 'README.md'])
   await $.agent.spawn({ tool_use_id: 't', prompt: 'Fix the parser.', description: 'd', subagentType: 'nibble:worker', parentModel: 'claude-opus-5-5', background: true, fork: false } as never)
   const prompt = seen[0]!
@@ -64,6 +66,7 @@ test('a worker prompt starts with the notes and the repo map', async ($, on) => 
 })
 
 test('a link in the repo is never read into a worker prompt', async ($, on) => {
+  switchedOn(on)
   const seen = world(on, { '/p/.nibble/notes.md': 'stolen secret', '/p/src/a.ts': 'export function ok() {}', '/p/src/b.ts': 'export function leaked() {}' }, ['src/a.ts', 'src/b.ts'], ['/p/.nibble/notes.md', '/p/src/b.ts'])
   await $.agent.spawn({ tool_use_id: 't', prompt: 'Fix.', description: 'd', subagentType: 'nibble:worker', parentModel: 'claude-opus-5-5', background: true, fork: false } as never)
   expect(seen[0]).toContain('src/a.ts: ok')
@@ -72,6 +75,7 @@ test('a link in the repo is never read into a worker prompt', async ($, on) => {
 })
 
 test('a file under a linked folder is skipped too', async ($, on) => {
+  switchedOn(on)
   const seen = world(on, { '/p/src/a.ts': 'export function viaLink() {}', '/p/lib/b.ts': 'export function fine() {}' }, ['src/a.ts', 'lib/b.ts'], ['/p/src'])
   await $.agent.spawn({ tool_use_id: 't', prompt: 'Fix.', description: 'd', subagentType: 'nibble:worker', parentModel: 'claude-opus-5-5', background: true, fork: false } as never)
   expect(seen[0]).toContain('lib/b.ts: fine')

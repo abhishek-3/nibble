@@ -2,6 +2,7 @@ import { test, expect } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { plan, readEstimate, readModel, WORKER } from './route'
+import { switchedOn } from './testkit'
 
 test('estimate and model are read from the spawn prompt', () => {
   expect(readEstimate('Fix it.\nEstimate: 20,000 tokens')).toBe(20000)
@@ -55,6 +56,7 @@ const spawn = (prompt: string, subagentType = WORKER) =>
 const report = { agentId: 'w1', subagentType: WORKER, status: 'completed', text: 'Done.' } as never
 
 test('a worker run is priced, warned, recorded and reported back', async ($, on) => {
+  switchedOn(on)
   const { data, toasts, models } = engine(on)
   await $.agent.spawn(spawn('Estimate: 20000 tokens'))
   expect(models).toEqual(['haiku'])
@@ -69,6 +71,7 @@ test('a worker run is priced, warned, recorded and reported back', async ($, on)
 })
 
 test('other agent types pass through untouched', async ($, on) => {
+  switchedOn(on)
   const { data, toasts, models } = engine(on)
   await $.agent.spawn(spawn('Estimate: 20000 tokens', 'Explore'))
   const r = await $.agent.report(report)
@@ -79,6 +82,7 @@ test('other agent types pass through untouched', async ($, on) => {
 })
 
 test('a broken store never stops a worker', async ($, on) => {
+  switchedOn(on)
   const asked: (string | undefined)[] = []
   on('store.get', () => {
     throw new Error('disk full')
@@ -90,6 +94,7 @@ test('a broken store never stops a worker', async ($, on) => {
 })
 
 test('a worker cannot call the app’s own tools, the main session can', async ($, on) => {
+  switchedOn(on)
   on('tool.call', { tool: 'mcp__ccd_session__start_session' }, () => ({ result: 'started' }) as never)
   const call = { tool: 'mcp__ccd_session__start_session' } as never
   expect(((await $.tool.call({ tool: 'mcp__ccd_session__start_session', agentId: 'w1' } as never)) as { deny?: string }).deny).toMatch(/Nibble workers may not call/)
@@ -97,6 +102,7 @@ test('a worker cannot call the app’s own tools, the main session can', async (
 })
 
 test('a worker cannot write into .nibble/, the main session and other paths are free', async ($, on) => {
+  switchedOn(on)
   on('tool.call', { tool: 'Write' }, () => ({ result: 'written' }) as never)
   const w = (file_path: string, agentId?: string) => $.tool.call({ tool: 'Write', file_path, ...(agentId && { agentId }) } as never) as Promise<{ deny?: string; result?: unknown }>
   expect((await w('/p/.nibble/notes.md', 'w1')).deny).toMatch(/may not write to \.nibble/)
@@ -108,6 +114,7 @@ test('a worker cannot write into .nibble/, the main session and other paths are 
 })
 
 test("a worker's shell command may not name .nibble; the main session's may", async ($, on) => {
+  switchedOn(on)
   on('tool.call', { tool: /^(Bash|PowerShell)$/ }, () => ({ result: { stdout: 'ran', stderr: '', interrupted: false } }) as never)
   const worker = (command: string, tool = 'Bash') => $.tool.call({ tool, command, agentId: 'w1' } as never)
   expect((await worker('echo x >> .nibble/notes.md')).deny).toMatch(/may not touch \.nibble/)

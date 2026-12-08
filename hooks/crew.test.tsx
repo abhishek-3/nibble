@@ -2,6 +2,7 @@ import { test, expect } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import { order } from './crew'
+import { switchedOn } from './testkit'
 
 const PANE = { plugin: 'nibble', component: 'Pane', requestId: 'nibble-crew', props: {} } as const
 
@@ -34,6 +35,7 @@ test('working agents come first, then the latest finished, eight at most', () =>
 })
 
 test('the desktop pane shows totals, then Running and Finished cards with Nib, model, meta and a context bar', async ($, on) => {
+  switchedOn(on)
   const usage = [{ input_tokens: 20_000, cache_read_input_tokens: 30_000, cache_creation_input_tokens: 0 }]
   world(on, [agent('w1', 'running', 40_000, { usage, contextWindowSize: 200_000 }), agent('w2', 'completed', 10_000, { model: 'claude-opus-5-5' }), { ...agent('main', 'running', 0), kind: 'in_process_teammate' }])
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
@@ -48,6 +50,7 @@ test('the desktop pane shows totals, then Running and Finished cards with Nib, m
 })
 
 test('with no agents the pane shows a sleeping Nib; the terminal gets text Nibs', async ($, on) => {
+  switchedOn(on)
   world(on, [])
   const empty = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
   expect(await empty.find({ type: 'Text', text: /No workers yet/ })).toBeTruthy()
@@ -55,6 +58,7 @@ test('with no agents the pane shows a sleeping Nib; the terminal gets text Nibs'
 })
 
 test('the terminal pane draws a text Nib per agent and no SVG', async ($, on) => {
+  switchedOn(on)
   world(on, [agent('w1', 'running', 40_000)])
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' } as never)
   expect(await ui.find({ type: 'Text', text: /\(•ᴗ•\)/ })).toBeTruthy()
@@ -63,6 +67,7 @@ test('the terminal pane draws a text Nib per agent and no SVG', async ($, on) =>
 })
 
 test('each subagent row in the agent list gets its Nib and model line; other rows pass through', async ($, on) => {
+  switchedOn(on)
   const row = (a: Record<string, unknown>, surface: string) => ({ plugin: 'nibble', component: 'AgentRow', surface, props: { ...a, rowIds: [a.id], isHidden: false } }) as never
   const ui = await $.ui.mount(row(agent('w1', 'running', 0, { effort: 'high', model: 'claude-opus-5-5' }), 'desktop'))
   expect((await ui.findAll({ type: 'Svg' })).map(s => String(s.props.alt))).toEqual(['Nib: running'])

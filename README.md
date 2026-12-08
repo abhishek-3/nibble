@@ -4,6 +4,9 @@ Nibble shows what your Claude Code session spends, and warns when a helper agent
 
 A small cost accountant for Claude Code sessions. It does not make the model smarter or its answers shorter by magic. It does six things:
 
+**Off until you ask.** Nibble does nothing in a session until you type `/nibble:go` there. Before that, no band, no pane, no rules, no tools, no guards. After it, Nibble stays on for the rest of that session.
+
+
 - **Prices a worker before it starts.** `/nibble:go` splits a task, estimates each chunk, and compares the cost of doing it here with the cost of a worker on a cheaper model (a worker spends about 50k tokens before it starts, and Nibble learns the real figure from your past runs). The worker starts on the cheapest model no dearer than yours. If doing it here would have been cheaper, the worker still starts and you get a warning with both numbers.
 - **Optional budget.** `/nibble-budget 5` sets one. There is no default. At 50% and 85% the model gets one advice line. Nothing is ever blocked.
 - **Receipt band.** One line above the prompt: spend, budget meter, context. `Receipt` opens the biggest costs and what was avoided. `Trace` shows tokens by tool, file, command and agent, and connectors you have not used in 14 days.
@@ -43,7 +46,7 @@ The repository is private: you need access to it and GitHub set up on your compu
 
 ## Status
 
-Version 1.4.1. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. The "cheaper here" line also seen live from a Haiku session. Not yet seen live in the desktop app: the plush Nib in the Workers pane, the agent rows and the band. A command output over 6k tokens keeps its first and last 1.5k tokens; the whole of it goes to the shelf.
+Version 1.5.0: off until `/nibble:go`. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. The "cheaper here" line also seen live from a Haiku session. Not yet seen live in the desktop app: the plush Nib in the Workers pane, the agent rows and the band. A command output over 6k tokens keeps its first and last 1.5k tokens; the whole of it goes to the shelf.
 
 ## Test
 

@@ -6,6 +6,7 @@ import { CREW, working } from './crew'
 import { biteMeterSvg, colorOf, mascot, modelLine, NIBBLE_COLOR } from './look'
 import { addRow, headline, rowText, top } from './receipt'
 import type { Row } from './receipt'
+import { isOn } from './gate'
 
 // The state scan reads atoms only in the file that uses them; route.ts declares `spent` the same way.
 const spent = atom({ plugin: 'nibble', key: 'spent' } as const, [] as Row[])
@@ -20,6 +21,7 @@ const CHARS_PER_TOKEN = 4 // rough: the receipt says "about"
 export function band(on: On) {
   // A tool result big enough to matter becomes a Spent row, e.g. "Read hooks/x.ts  12k".
   on('tool.call', async ($, e, next) => {
+    if (!(await isOn($))) return next(e) // off until /nibble:go
     const r = await next(e)
     // After next(e): nothing below may throw, or the tool would run twice.
     try {
@@ -35,6 +37,7 @@ export function band(on: On) {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, slot, next) => {
+    if (!(await isOn($))) return next(slot) // off until /nibble:go
     if (slot.props.hasSurvey) return next(slot)
     // Other plugins share this slot: draw theirs below ours.
     const others = await next(slot).catch(() => undefined)

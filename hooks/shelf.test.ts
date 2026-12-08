@@ -2,6 +2,7 @@ import { test, expect } from 'claude-code/testing'
 import type { On, SessionMessage } from 'claude-code'
 
 import { clamp, hash, plan, stub, window } from './shelf'
+import { switchedOn } from './testkit'
 
 const body = (n: number, word = 'line') => Array.from({ length: n }, (_, i) => `${word} ${i + 1} of the file, padded to make it long enough`).join('\n')
 const prompt = (text: string): SessionMessage => ({ role: 'user', text, toolUses: [], handle: `h-${text}` })
@@ -100,6 +101,7 @@ function world(on: On, files: Record<string, string>) {
 }
 
 test('compaction shelves to disk, and fetch gets it back exact, then around a match', async ($, on) => {
+  switchedOn(on)
   const files: Record<string, string> = { '/p/a.ts': 'source v1' }
   world(on, files)
   const big = body(200)
@@ -115,6 +117,7 @@ test('compaction shelves to disk, and fetch gets it back exact, then around a ma
 })
 
 test('a file changed since it was read comes back marked out of date', async ($, on) => {
+  switchedOn(on)
   const files: Record<string, string> = { '/p/a.ts': 'source v1' }
   world(on, files)
   on('tool.call', { tool: 'Read' }, () => ({ result: 'x', text: 'x' }) as never)
@@ -125,6 +128,7 @@ test('a file changed since it was read comes back marked out of date', async ($,
 })
 
 test('a recent transcript is left to the engine', async ($, on) => {
+  switchedOn(on)
   world(on, {})
   const r = await $.session.compact({ trigger: 'manual', messages: transcript().slice(0, 8) })
   expect(r.messages?.[0]?.text).toBe('engine summary')
@@ -142,6 +146,7 @@ test('clamp keeps whole lines at both ends of a long output, and leaves a short 
 })
 
 test('a long command output is cut, shelved whole and fetched back exact; a failed one is left', async ($, on) => {
+  switchedOn(on)
   const disk: Record<string, string> = {}
   world(on, disk)
   const long = body(1000)

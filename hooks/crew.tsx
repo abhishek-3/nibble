@@ -4,6 +4,7 @@ import type { AgentInfo, EngineInterface, On, Timer } from 'claude-code'
 
 import { colorOf, elapsed, mascot, meterSvg, modelLine, moodOf, NIBBLE_COLOR, textMascot } from './look'
 import { k, money } from './receipt'
+import { isOn } from './gate'
 
 export const CREW = 'nibble-crew'
 const SHOWN = 8 // cards at most: working ones first, then the latest finished
@@ -44,6 +45,7 @@ async function beat($: EngineInterface) {
 export function crew(on: On) {
   // A subagent starting opens the pane once per session and starts the beat.
   on('agent.spawn', async ($, spawn, next) => {
+    if (!(await isOn($))) return next(spawn) // off until /nibble:go
     const r = await next(spawn)
     try {
       if (!opened) {
@@ -128,6 +130,7 @@ export function crew(on: On) {
 
   // Each subagent's row in the app's agent list: its Nib, then the task, model and effort, and tokens.
   on('ui.render', { component: 'AgentRow' }, async ($, row, next) => {
+    if (!(await isOn($))) return next(row) // off until /nibble:go
     const a = row.props
     if (a.kind !== 'local_agent') return next(row)
     const ui = $.ui.resolve(row)

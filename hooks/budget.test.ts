@@ -2,6 +2,7 @@ import { test, expect } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { ADVICE, parseUsd, stateOf } from './budget'
+import { switchedOn } from './testkit'
 
 test('states by share spent: open under 50%, tight to 85%, over above', () => {
   expect(stateOf(4.99, 10)).toBe('open')
@@ -38,12 +39,14 @@ const run = (args: string) => ({ command: 'nibble-budget', args }) as never
 const prompt = { text: 'hi', wait: false, origin: { kind: 'composer' } } as never
 
 test('no budget: prompts pass untouched', async ($, on) => {
+  switchedOn(on)
   const { seen } = engine(on, { usd: 100 })
   await $.prompt.submit(prompt)
   expect(seen).toEqual([undefined])
 })
 
 test('a state change adds one advice line, once, and a later change adds the next', async ($, on) => {
+  switchedOn(on)
   const spent = { usd: 1 }
   const { data, seen } = engine(on, spent)
   await $.command.run(run('10'))
@@ -58,6 +61,7 @@ test('a state change adds one advice line, once, and a later change adds the nex
 })
 
 test('the command shows, sets and clears the budget, and rejects junk', async ($, on) => {
+  switchedOn(on)
   engine(on, { usd: 1.5 })
   expect((await $.command.run(run(''))).text).toBe('No budget set. $1.50 spent. Set one with /nibble-budget <usd>.')
   expect((await $.command.run(run('5'))).text).toBe('Budget set to $5.00. $1.50 spent so far.')
@@ -67,6 +71,7 @@ test('the command shows, sets and clears the budget, and rejects junk', async ($
 })
 
 test('a prompt still goes through when the budget cannot be read', async ($, on) => {
+  switchedOn(on)
   const { seen } = engine(on, { usd: 1 }, true)
   await $.prompt.submit(prompt)
   expect(seen).toEqual([undefined])

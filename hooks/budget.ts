@@ -1,5 +1,6 @@
 // A budget the user sets. Nibble only warns: the model gets one advice line when the state changes.
 import type { EngineInterface, On } from 'claude-code'
+import { isOn } from './gate'
 
 export type State = 'open' | 'tight' | 'over'
 
@@ -41,6 +42,7 @@ export async function startBudget($: EngineInterface) {
 
 export function budget(on: On) {
   on('command.run', { command: 'nibble-budget' }, async ($, e, next) => {
+    if (!(await isOn($))) return next(e) // off until /nibble:go
     const usd = parseUsd(e.args)
     if (usd === undefined) return { text: `Not a dollar amount: "${e.args.trim()}". Try /nibble-budget 5 or /nibble-budget off.` }
     const cur = (await $.state.get(ref)).value ?? NONE
@@ -55,6 +57,7 @@ export function budget(on: On) {
   })
 
   on('prompt.submit', async ($, p, next) => {
+    if (!(await isOn($))) return next(p) // off until /nibble:go
     if (p.command || p.isMeta || p.origin.kind === 'plugin') return next(p)
     let line: string | undefined
     try {
