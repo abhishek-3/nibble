@@ -46,7 +46,7 @@ Free and open source under the MIT license. Then type `/nibble:go <task>` in any
 
 ## Status
 
-Version 1.5.2: off until `/nibble:go`. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. The "cheaper here" line also seen live from a Haiku session. Not yet seen live in the desktop app: the plush Nib in the Workers pane, the agent rows and the band. A command output over 6k tokens keeps its first and last 1.5k tokens; the whole of it goes to the shelf.
+Version 1.5.3: off until `/nibble:go`. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. The "cheaper here" line also seen live from a Haiku session. Not yet seen live in the desktop app: the plush Nib in the Workers pane, the agent rows and the band. A command output over 6k tokens keeps its first and last 1.5k tokens; the whole of it goes to the shelf.
 
 ## Test
 

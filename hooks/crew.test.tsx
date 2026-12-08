@@ -1,4 +1,4 @@
-import { test, expect } from 'claude-code/testing'
+import { test, expect, mock } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import { order } from './crew'
@@ -76,4 +76,24 @@ test('each subagent row in the agent list gets its Nib and model line; other row
   const term = await $.ui.mount(row(agent('w2', 'completed', 0), 'terminal'))
   expect(await term.find({ type: 'Text', text: /\(\^ᴗ\^\)/ })).toBeTruthy()
   await term.unmount()
+})
+
+test('each new batch of workers brings the Workers pane forward once', async ($, on) => {
+  switchedOn(on)
+  const opened: string[] = []
+  let busy = true
+  const clock = mock.clock(on)
+  on('ui.open', (_, e) => (opened.push(String((e as { id?: string }).id)), { value: { isPlaced: true } }) as never)
+  on('agent.list', () => ({ value: busy ? [agent('w1', 'running', 0)] : [] }) as never)
+  on('state.get', () => ({ value: { value: 0, version: 1 } }) as never)
+  on('state.set', () => ({ value: { isSet: true, version: 2 } }) as never)
+  on('agent.spawn', () => ({ model: 'inherit', agentId: 'w' }) as never)
+  const spawn = () => $.agent.spawn({ tool_use_id: 't', prompt: 'p', description: 'd', subagentType: 'Explore', background: true, fork: false } as never)
+  await spawn()
+  await spawn() // same batch: no second open
+  expect(opened).toEqual(['nibble-crew'])
+  busy = false
+  await clock.advance(1000) // the beat sees nobody working and stops
+  await spawn() // a new batch
+  expect(opened).toEqual(['nibble-crew', 'nibble-crew'])
 })

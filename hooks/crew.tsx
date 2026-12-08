@@ -31,7 +31,6 @@ const agentsOf = async ($: EngineInterface): Promise<AgentInfo[]> =>
 
 // limit: kept in module memory, so a plugin reload drops the timer; the next spawn starts it again.
 let timer: Timer | undefined
-let opened = false
 
 async function beat($: EngineInterface) {
   await update($, tick, n => n + 1).catch(() => undefined)
@@ -43,16 +42,15 @@ async function beat($: EngineInterface) {
 }
 
 export function crew(on: On) {
-  // A subagent starting opens the pane once per session and starts the beat.
+  // The first subagent of a batch (none working, so no beat) brings the Workers pane forward and starts the beat.
   on('agent.spawn', async ($, spawn, next) => {
     if (!(await isOn($))) return next(spawn) // off until /nibble:go
     const r = await next(spawn)
     try {
-      if (!opened) {
-        opened = true
+      if (!timer) {
+        timer = $.clock.every(BEAT_MS, () => void beat($))
         await $.ui.open({ id: CREW, title: 'Workers' })
       }
-      if (!timer) timer = $.clock.every(BEAT_MS, () => void beat($))
     } catch {
       // no pane or no beat: the agent runs all the same
     }

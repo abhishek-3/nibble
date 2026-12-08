@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.3
+
+- The Workers pane comes forward at the start of every batch of workers, not only once per session.
+
 ## 1.5.2
 
 - Only the person switches Nibble on: the model's own Skill-tool call to `nibble:go` is refused while Nibble is off.
