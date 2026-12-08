@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.2
+
+- Only the person switches Nibble on: the model's own Skill-tool call to `nibble:go` is refused while Nibble is off.
+- `fetch` and `recall` answer that Nibble is off instead of running, before `/nibble:go`.
+
 ## 1.5.1
 
 - The switch reads the config folder the same way in the hooks and the guards script (empty `CLAUDE_CONFIG_DIR`, `HOME` set apart from the Windows profile).

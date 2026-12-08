@@ -249,6 +249,7 @@ export function shelf(on: On) {
   })
 
   on('tool.call', { tool: TOOL }, async ($, call) => {
+    if (!(await isOn($))) return { result: 'Nibble is off in this session until the user types /nibble:go.' }
     const input = call as unknown as { id?: unknown; around?: unknown }
     try {
       return { result: await fetchShelved($, String(input.id ?? ''), typeof input.around === 'string' && input.around ? input.around : undefined) }

@@ -38,6 +38,13 @@ export const register: Plugin = (on, config) => {
     return next(e)
   })
 
+  // Only the person switches Nibble on: a typed /nibble:go never goes through the Skill tool, the model's own call does.
+  on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
+    const skill = String((e as unknown as { skill?: unknown }).skill ?? '')
+    if (/^\/?nibble:go$/.test(skill) && !(await isOn($).catch(() => false))) return { deny: 'Nibble is off in this session. Only the user can switch it on, by typing /nibble:go.' }
+    return next(e)
+  })
+
   // Each hook below checks isOn first and passes the event on untouched while Nibble is off.
   band(on)
   crew(on)

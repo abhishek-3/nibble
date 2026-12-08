@@ -3,6 +3,7 @@
 import type { EngineInterface, On } from 'claude-code'
 
 import { linkedPaths } from './links'
+import { isOn } from './gate'
 
 export const TOOL = 'mcp__nibble__recall'
 const LINES = 40 // chunk size
@@ -121,6 +122,7 @@ export async function startRecall($: EngineInterface) {
 
 export function recallTool(on: On) {
   on('tool.call', { tool: TOOL }, async ($, call) => {
+    if (!(await isOn($))) return { result: 'Nibble is off in this session until the user types /nibble:go.' }
     const input = call as unknown as { query?: unknown; k?: unknown }
     try {
       const k = Math.min(10, Math.max(1, Math.floor(Number(input.k) || 5)))
