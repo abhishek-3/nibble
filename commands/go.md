@@ -1,5 +1,4 @@
 ---
-name: go
 description: 'Price a task before doing it: do small work here, start a cheaper-model worker for big chunks. Use with /nibble:go <task>.'
 argument-hint: <task, in any words>
 ---

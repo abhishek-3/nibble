@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.4
+
+- `go`, `eval` and `handoff` are commands now, so the slash menu shows them as `/nibble:go`, `/nibble:eval` and `/nibble:handoff`.
+
 ## 1.5.3
 
 - The Workers pane comes forward at the start of every batch of workers, not only once per session.

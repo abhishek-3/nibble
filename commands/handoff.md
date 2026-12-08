@@ -1,5 +1,4 @@
 ---
-name: handoff
 description: Write or update HANDOFF.md so a new chat can resume this project without exploring it again. Use for "write a handoff", "save where we are", or before /clear.
 argument-hint: [note to add]
 ---

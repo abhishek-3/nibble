@@ -1,5 +1,4 @@
 ---
-name: eval
 description: Run Nibble's eval cases with and without the plugin and report quality and cost.
 disable-model-invocation: true
 argument-hint: [case name]
