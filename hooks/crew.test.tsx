@@ -39,7 +39,7 @@ test('the desktop pane shows totals, then Running and Finished cards with Nib, m
   const usage = [{ input_tokens: 20_000, cache_read_input_tokens: 30_000, cache_creation_input_tokens: 0 }]
   world(on, [agent('w1', 'running', 40_000, { usage, contextWindowSize: 200_000 }), agent('w2', 'completed', 10_000, { model: 'claude-opus-5-5' }), { ...agent('main', 'running', 0), kind: 'in_process_teammate' }])
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
-  for (const text of ['≈$0.04', '24k', '1m 30s', 'Running · 1', 'Finished · 1', 'task w1', 'haiku 5.5', 'opus 5.5', 'ctx 25%  ·  12k tok  ·  $0.02  ·  1m 00s'])
+  for (const text of ['≈$0.04', '—', '1m 30s', 'Running · 1', 'Finished · 1', 'task w1', 'haiku 5.5', 'opus 5.5', 'ctx 25%  ·  12k tok  ·  $0.02  ·  1m 00s'])
     expect(await ui.find({ type: 'Text', text })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: 'task main' })).toBeUndefined() // only subagents
   const alts = (await ui.findAll({ type: 'Svg' })).map(s => String(s.props.alt))
@@ -96,4 +96,16 @@ test('each new batch of workers brings the Workers pane forward once', async ($,
   await clock.advance(1000) // the beat sees nobody working and stops
   await spawn() // a new batch
   expect(opened).toEqual(['nibble-crew', 'nibble-crew'])
+})
+
+test('the pane shows what each priced worker saved against doing it here, and the total', async ($, on) => {
+  switchedOn(on)
+  const prices = { w1: { here: 0.47, there: 0.01, estimate: 3000 }, w2: { here: 0.05, there: 0.2 } }
+  on('state.get', (_, e) => ({ value: { value: (e as { key: string }).key === 'priced' ? prices : 3, version: 1 } }) as never)
+  on('clock.now', () => ({ value: 100_000 }) as never)
+  on('agent.list', () => ({ value: [agent('w1', 'completed', 10_000, { cost: { usd: 0.01 } }), agent('w2', 'completed', 20_000, { cost: { usd: 0.15 } })] }) as never)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  for (const text of ['$0.36', 'est 3k  ·  $0.01 as worker  ·  $0.47 here  ·  saved $0.46', '$0.15 as worker  ·  $0.05 here  ·  cost $0.10 more'])
+    expect(await ui.find({ type: 'Text', text })).toBeTruthy()
+  await ui.unmount()
 })

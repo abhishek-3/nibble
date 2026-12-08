@@ -5,8 +5,10 @@ import type { AgentInfo, EngineInterface, On, Timer } from 'claude-code'
 import { colorOf, elapsed, mascot, meterSvg, modelLine, moodOf, NIBBLE_COLOR, textMascot } from './look'
 import { k, money } from './receipt'
 import { isOn } from './gate'
+import type { Priced } from './types'
 
 export const CREW = 'nibble-crew'
+const priced = atom({ plugin: 'nibble', key: 'priced' } as const, {} as Record<string, Priced>) // written by route.ts when a worker starts
 const SHOWN = 8 // cards at most: working ones first, then the latest finished
 const BEAT_MS = 1000
 
@@ -67,9 +69,12 @@ export function crew(on: On) {
     const shown = order(all)
     const running = shown.filter(working)
     const finished = shown.filter(a => !working(a))
-    const tokens = all.reduce((n, a) => n + a.tokenCount, 0)
     const usd = all.reduce((n, a) => n + (a.cost?.usd ?? 0), 0)
     const first = Math.min(...all.map(a => a.startTime))
+    const prices = (await read($, priced)) ?? {}
+    // What a finished, priced worker saved against doing its chunk here: its real cost when the app gives it, else the plan's.
+    const savedBy = (a: AgentInfo, q: Priced | undefined) => (q && !working(a) ? q.here - (a.cost?.usd ?? q.there) : undefined)
+    const saved = all.reduce((n, a) => n + (savedBy(a, prices[a.id]) ?? 0), 0)
 
     if (shown.length === 0)
       return (
@@ -91,6 +96,11 @@ export function crew(on: On) {
       const color = colorOf(a.model)
       const share = ctxShare(a)
       const end = working(a) ? now : (a.lastRequest?.at ?? now)
+      const q = prices[a.id]
+      const gain = savedBy(a, q)
+      const savings = q
+        ? [...(q.estimate !== undefined ? [`est ${k(q.estimate)}`] : []), `${money(a.cost?.usd ?? q.there)} as worker`, `${money(q.here)} here`, gain === undefined ? 'running' : gain >= 0 ? `saved ${money(gain)}` : `cost ${money(-gain)} more`].join('  ·  ')
+        : ''
       const meta = [...(share !== undefined ? [`ctx ${Math.round(share * 100)}%`] : []), `${k(a.tokenCount)} tok`, ...(a.cost ? [money(a.cost.usd)] : []), elapsed(end - a.startTime)].join('  ·  ')
       return (
         <Box key={a.id} flexDirection="row" alignItems="center" gap={1} paddingY={1}>
@@ -105,6 +115,12 @@ export function crew(on: On) {
               <Box flexGrow={1} />
               <Text dimColor size="caption" tabular>{meta}</Text>
             </Box>
+            {q ? (
+              <Box flexDirection="row">
+                <Box flexGrow={1} />
+                <Text size="caption" tabular color={gain !== undefined && gain < 0 ? 'warning' : 'success'}>{savings}</Text>
+              </Box>
+            ) : null}
             {Svg ? <Svg source={meterSvg(share ?? (working(a) ? 0 : 1), 240, 4, color)} alt={share !== undefined ? `context ${Math.round(share * 100)}% full` : 'context unknown'} width={240} height={4} /> : null}
           </Box>
         </Box>
@@ -115,7 +131,7 @@ export function crew(on: On) {
       <Box flexDirection="column" gap={1} padding={1}>
         <Box flexDirection="row" gap={1}>
           {stat('Cost', `≈${money(usd)}`)}
-          {stat('Tokens', k(tokens))}
+          {stat('Saved', saved > 0 ? money(saved) : saved < 0 ? `−${money(-saved)}` : '—')}
           {stat('Time', elapsed(now - first))}
         </Box>
         {running.length > 0 && <Text dimColor>{`Running · ${running.length}`}</Text>}

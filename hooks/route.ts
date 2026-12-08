@@ -11,9 +11,11 @@ import { familyOf, hereUsd, notDearerThan, usd, workerUsd } from './price'
 import type { Family } from './price'
 import { addRow, k, money } from './receipt'
 import type { Row } from './receipt'
+import type { Priced } from './types'
 import { isOn } from './gate'
 
 const spent = atom({ plugin: 'nibble', key: 'spent' } as const, [] as Row[]) // the band draws it; see band.tsx
+const priced = atom({ plugin: 'nibble', key: 'priced' } as const, {} as Record<string, Priced>) // the Workers pane draws it
 
 export const WORKER = 'nibble:worker'
 
@@ -90,7 +92,13 @@ export function route(on: On) {
       // no notes or map: the worker starts with the task alone
     }
     const r = await next({ ...e, ...(p.family && { model: p.family }), ...(told && { prompt: `${told}\n\n${e.prompt}` }) })
-    if (r.agentId) runs.set(r.agentId, { plan: p, what: e.description })
+    if (r.agentId) {
+      runs.set(r.agentId, { plan: p, what: e.description })
+      const id = r.agentId
+      const { here, there, estimate } = p
+      if (here !== undefined && there !== undefined)
+        await update($, priced, m => ({ ...m, [id]: { here, there, ...(estimate !== undefined && { estimate }) } })).catch(() => undefined)
+    }
     if (p.here !== undefined && p.there !== undefined && p.here < p.there) $.ui.toast(`nibble: ${p.line}`)
     return r
   })

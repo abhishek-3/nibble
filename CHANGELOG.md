@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+- The Workers pane is a savings view: a Saved total, and per worker its estimate, its cost as a worker, the cost of the same chunk here, and what it saved or cost extra. The app's own Agents pane already shows tokens, so the Tokens card gave way to Saved.
+
 ## 1.6.1
 
 - `/nibble:go` and the README give the measured worker startup (about 16k tokens), not the old 50k.
