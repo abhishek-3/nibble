@@ -3,7 +3,7 @@ import type { EngineInterface, Register as Plugin } from 'claude-code'
 
 import { band } from './band'
 import { crew } from './crew'
-import { budget, startBudget } from './budget'
+import { budget } from './budget'
 import { homeOf, isOn, switchOn } from './gate'
 import { recallTool, startRecall } from './recall'
 import { route } from './route'
@@ -14,7 +14,6 @@ import { traceHooks } from './trace'
 
 // Registers the command and tools, and writes the settings the guards script reads.
 async function start($: EngineInterface, config: unknown) {
-  await startBudget($).catch(() => undefined)
   await startShelf($).catch(() => undefined)
   await startRecall($).catch(() => undefined)
   await $.fs.write(`${await homeOf($)}/nibble/settings.json`, settingsText(config as Record<string, unknown>)).catch(() => undefined)

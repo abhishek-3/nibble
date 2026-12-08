@@ -7,7 +7,7 @@ import { loadRuns, saveRun, startupCost } from './cost'
 import type { Run } from './cost'
 import { brief } from './brief'
 import { judge } from './judge'
-import { familyOf, notDearerThan, usd } from './price'
+import { familyOf, hereUsd, notDearerThan, usd, workerUsd } from './price'
 import type { Family } from './price'
 import { addRow, k, money } from './receipt'
 import type { Row } from './receipt'
@@ -39,15 +39,18 @@ export const readModel = (prompt: string): Family | undefined => {
   return m ? familyOf(m[1]!) : undefined
 }
 
-export function plan(prompt: string, parentModel: string, runs: readonly Run[]): Plan {
+// `context`: the main session's current context in tokens (`$.session.usage()`), which every request here
+// cache-reads. Unknown (undefined or 0): the old flat per-token comparison.
+export function plan(prompt: string, parentModel: string, runs: readonly Run[], context?: number): Plan {
   const home = familyOf(parentModel)
   const asked = readModel(prompt)
   const estimate = readEstimate(prompt)
   if (!home) return { family: asked, estimate, line: `session model ${parentModel} has no price` }
   if (estimate === undefined) return { family: asked ?? home, line: 'no estimate' }
-  const cost = (f: Family) => usd(f, startupCost(runs, f) + estimate)
+  const cached = context !== undefined && context > 0
+  const cost = (f: Family) => (cached ? workerUsd(f, startupCost(runs, f), estimate) : usd(f, startupCost(runs, f) + estimate))
   const family = asked ?? notDearerThan(home).reduce((a, b) => (cost(b) < cost(a) ? b : a))
-  const here = usd(home, estimate)
+  const here = cached ? hereUsd(home, context, estimate) : usd(home, estimate)
   const there = cost(family)
   const line =
     here < there
@@ -66,7 +69,17 @@ export function route(on: On) {
     if (e.fork || e.resume || e.workflow) return next(e)
     let p: Plan
     try {
-      p = plan(e.prompt, e.parentModel, await loadRuns({ get: key => $.store.get(key), set: (key, v) => $.store.set(key, v) }))
+      let context: number | undefined
+      try {
+        // A reading that hangs must not hold the worker back: wait 2s at most.
+        context = await Promise.race([$.session.usage().then(u => u.context.tokens), $.clock.sleep(2000).then(
+          () => undefined,
+          () => new Promise<undefined>(() => undefined), // no clock: just wait for the reading
+        )])
+      } catch {
+        // no reading: plan() falls back to the flat per-token price
+      }
+      p = plan(e.prompt, e.parentModel, await loadRuns({ get: key => $.store.get(key), set: (key, v) => $.store.set(key, v) }), context)
     } catch {
       return next(e) // pricing failed: the worker starts as asked
     }
@@ -120,8 +133,11 @@ export function route(on: On) {
     // limit: tokenCount is the last request's input plus all output (the Agent tool's own figure), not the
     // cache reads billed per request; price those apart once the receipt prices cache.
     let tokens = 0
+    let paid: number | undefined // dollars /cost credited the worker, cache reads and writes priced
     try {
-      tokens = (await $.agent.list()).find(a => a.id === e.agentId)?.tokenCount ?? 0
+      const a = (await $.agent.list()).find(a => a.id === e.agentId)
+      tokens = a?.tokenCount ?? 0
+      paid = a?.cost?.usd
     } catch {
       // no count: the report goes out without the used figure
     }
@@ -133,7 +149,7 @@ export function route(on: On) {
     }
     if (e.status === 'completed' && tokens > 0) {
       try {
-        const extra = p.family && p.here !== undefined ? usd(p.family, tokens) - p.here : 0
+        const extra = p.family && p.here !== undefined ? (paid ?? usd(p.family, tokens)) - p.here : 0
         await update($, spent, rows => {
           const row: Row = { label: `worker "${o.what}" (${p.family ?? 'session model'})`, tokens, ...(p.estimate !== undefined && { note: `est. ${k(p.estimate)}` }) }
           const added = addRow(rows, row)

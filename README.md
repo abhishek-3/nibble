@@ -8,7 +8,7 @@ A small cost accountant for Claude Code sessions. It does not make the model sma
 
 
 - **Prices a worker before it starts.** `/nibble:go` splits a task, estimates each chunk, and compares the cost of doing it here with the cost of a worker on a cheaper model (a worker spends about 50k tokens before it starts, and Nibble learns the real figure from your past runs). The worker starts on the cheapest model no dearer than yours. If doing it here would have been cheaper, the worker still starts and you get a warning with both numbers.
-- **Optional budget.** `/nibble-budget 5` sets one. There is no default. At 50% and 85% the model gets one advice line. Nothing is ever blocked.
+- **Optional budget.** `/nibble:budget 5` sets one. There is no default. At 50% and 85% the model gets one advice line. Nothing is ever blocked.
 - **Receipt band.** One line above the prompt: spend, budget meter, context. `Receipt` opens the biggest costs and what was avoided. `Trace` shows tokens by tool, file, command and agent, and connectors you have not used in 14 days.
 - **Workers pane and agent rows.** Each subagent gets Nib, a blocky little worker rendered in Blender and tinted to its model: green Haiku, yellow Sonnet, Claude-orange Opus, purple Fable. Its face shows the effort (dot eyes for low, flat eyes for medium, "> <" for high, sunglasses for xhigh and max). While it works, Nib wiggles its toes, swings its arms and glances around; done adds a tick, failed goes grey with a cross. The pane on the right opens with Cost, Tokens and Time, then lists Running and Finished agents with model, effort, context, tokens, cost, time and a context bar. Each row in the app's agent list shows the same Nib. The band above the prompt shows an orange Nib that moves while spend rises, the spend over a budget meter with a bite out of its end (amber near the cap, red past it), context, and a moving mini Nib for every working subagent.
 - **Shelf.** At compaction, old tool output is swapped for a short stub and stored in `.nibble/shelf/`. A command output over 6k tokens is cut to its two ends at once, and stored whole. The `fetch` tool gets either back exact. No model call.
@@ -31,7 +31,7 @@ Free and open source under the MIT license. Then type `/nibble:go <task>` in any
 ## Commands
 
 - `/nibble:go <task>` prices the task, does small chunks here, starts workers for big ones, and reviews the result.
-- `/nibble-budget <usd|off>` sets, shows or clears the budget.
+- `/nibble:budget <usd|off>` sets, shows or clears the budget.
 - `/nibble:handoff` writes or updates `HANDOFF.md`.
 
 ## Options
@@ -46,7 +46,7 @@ Free and open source under the MIT license. Then type `/nibble:go <task>` in any
 
 ## Status
 
-Version 1.5.4: off until `/nibble:go`. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. The "cheaper here" line also seen live from a Haiku session. Not yet seen live in the desktop app: the plush Nib in the Workers pane, the agent rows and the band. A command output over 6k tokens keeps its first and last 1.5k tokens; the whole of it goes to the shelf.
+Version 1.6.0: off until `/nibble:go`. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. The "cheaper here" line also seen live from a Haiku session. Not yet seen live in the desktop app: the plush Nib in the Workers pane, the agent rows and the band. A command output over 6k tokens keeps its first and last 1.5k tokens; the whole of it goes to the shelf.
 
 ## Test
 

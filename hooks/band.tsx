@@ -103,7 +103,7 @@ export function band(on: On) {
             <Text bold>Avoided</Text>
             {kept.length ? kept.map(r => <Text key={`a-${r.label}`} wrap="truncate-end">{rowText(r)}</Text>) : <Text dimColor>nothing yet</Text>}
             <Box flexDirection="row" gap={1}>
-              <Button key="budget" plain label="Set budget" onPress={() => $.ui.toast('Type /nibble-budget <usd>, or /nibble-budget off')} />
+              <Button key="budget" plain label="Set budget" onPress={() => $.ui.toast('Type /nibble:budget <usd>, or /nibble:budget off')} />
               <Button key="handoff" plain label="Handoff" onPress={() => void $.command.run({ command: 'nibble:handoff', args: '' }).catch(() => undefined)} />
               <Button key="trace" plain label="Trace" onPress={() => void $.ui.open({ id: 'nibble-trace', title: 'Trace' }).catch(() => undefined)} />
             </Box>

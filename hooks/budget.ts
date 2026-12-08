@@ -31,29 +31,28 @@ export const parseUsd = (args: string): number | undefined => {
 
 const money = (d: number) => `$${d.toFixed(2)}`
 
-export async function startBudget($: EngineInterface) {
-  await $.command.register({
-    name: 'nibble-budget',
-    description: 'Set the session budget in dollars (off clears it); no argument shows it',
-    argumentHint: '[usd|off]',
-    immediate: true,
-  })
+// What /nibble:budget says: shows, sets or clears the session budget.
+export async function answer($: EngineInterface, args: string): Promise<string> {
+  const usd = parseUsd(args)
+  if (usd === undefined) return `Not a dollar amount: "${args.trim()}". Try /nibble:budget 5 or /nibble:budget off.`
+  const cur = (await $.state.get(ref)).value ?? NONE
+  const spent = (await $.session.usage()).cost?.usd ?? 0
+  if (args.trim() === '') {
+    if (cur.usd === 0) return `No budget set. ${money(spent)} spent. Set one with /nibble:budget <usd>.`
+    return `Budget ${money(cur.usd)}: ${money(spent)} spent (${Math.round((spent / cur.usd) * 100)}%), ${stateOf(spent, cur.usd)}.`
+  }
+  // The model is told about the new state at the next prompt only if it differs from what it already knows.
+  await $.state.set(ref, usd === 0 ? NONE : { usd, told: cur.usd > 0 ? cur.told : 'open' })
+  return usd === 0 ? 'Budget cleared.' : `Budget set to ${money(usd)}. ${money(spent)} spent so far.`
 }
 
 export function budget(on: On) {
-  on('command.run', { command: 'nibble-budget' }, async ($, e, next) => {
-    if (!(await isOn($))) return next(e) // off until /nibble:go
-    const usd = parseUsd(e.args)
-    if (usd === undefined) return { text: `Not a dollar amount: "${e.args.trim()}". Try /nibble-budget 5 or /nibble-budget off.` }
-    const cur = (await $.state.get(ref)).value ?? NONE
-    const spent = (await $.session.usage()).cost?.usd ?? 0
-    if (e.args.trim() === '') {
-      if (cur.usd === 0) return { text: `No budget set. ${money(spent)} spent. Set one with /nibble-budget <usd>.` }
-      return { text: `Budget ${money(cur.usd)}: ${money(spent)} spent (${Math.round((spent / cur.usd) * 100)}%), ${stateOf(spent, cur.usd)}.` }
-    }
-    // The model is told about the new state at the next prompt only if it differs from what it already knows.
-    await $.state.set(ref, usd === 0 ? NONE : { usd, told: cur.usd > 0 ? cur.told : 'open' })
-    return { text: usd === 0 ? 'Budget cleared.' : `Budget set to ${money(usd)}. ${money(spent)} spent so far.` }
+  // /nibble:budget is commands/budget.md; this hook works out the answer, and the model only relays it.
+  on('skill.prompt', { skill: /(^|:)budget$/ }, async ($, e, next) => {
+    if (e.pluginName !== 'nibble') return next(e)
+    if (!(await isOn($))) return next({ ...e, text: 'Reply with exactly this line: Nibble is off in this session. Type /nibble:go first.' })
+    const line = await answer($, /NIBBLE_BUDGET_ARGS:(.*)/.exec(e.text)?.[1] ?? '').catch(() => 'Nibble could not read the budget.')
+    return next({ ...e, text: `Reply with exactly this line and nothing else: ${line}` })
   })
 
   on('prompt.submit', async ($, p, next) => {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0
+
+- Workers start about 5x lighter: the worker gets only Read, Grep, Glob, Edit, Write, Bash and PowerShell, and skips CLAUDE.md. Measured first request: ~55k tokens before, ~8-10k after.
+- Pricing uses real billing: cache reads at 0.1x, cache writes at 1.25x, output per family, and the main session's current context size (each request here re-reads all of it). Long sessions now send more work to cheaper workers; small chunks in fresh sessions stay here.
+- The receipt uses the worker's real dollar cost when the app reports it.
+- `/nibble-budget` is now `/nibble:budget`.
+
 ## 1.5.4
 
 - `go`, `eval` and `handoff` are commands now, so the slash menu shows them as `/nibble:go`, `/nibble:eval` and `/nibble:handoff`.

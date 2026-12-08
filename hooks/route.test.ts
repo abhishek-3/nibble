@@ -13,17 +13,32 @@ test('estimate and model are read from the spawn prompt', () => {
 })
 
 test('the cheapest family no dearer than the session wins, startup cost included', () => {
-  // Opus session, 20k of work, first guess 50k startup: haiku 70k at $0.18/M beats opus 20k at $7.20/M.
+  // No context reading: the flat price. Opus session, 20k of work, first guess 16k startup: haiku 36k beats opus 20k.
   const p = plan('Estimate: 20000 tokens', 'claude-opus-5-5', [])
   expect(p.family).toBe('haiku')
-  expect(p.line).toBe('haiku worker: about $0.01, $0.14 here')
+  expect(p.line).toBe('haiku worker: about <$0.01, $0.14 here')
 })
 
 test('when here is cheaper the worker still starts, and the line says so', () => {
-  const p = plan('Model: sonnet\nEstimate: 20000 tokens', 'claude-opus-5-5', [])
+  // 3k of work: the 16k startup outweighs the cheaper sonnet price.
+  const p = plan('Model: sonnet\nEstimate: 3000 tokens', 'claude-opus-5-5', [])
   expect(p.family).toBe('sonnet') // the orchestrator's pick is kept
   expect(p.here! < p.there!).toBe(true)
-  expect(p.line).toBe('cheaper here: about $0.14 here, $0.25 as a sonnet worker')
+  expect(p.line).toMatch(/^cheaper here: about \$0\.\d\d here, \$0\.\d\d as a sonnet worker$/)
+})
+
+// 4 requests, a sonnet worker from an opus session. Worker: 16k startup written once and read by the 3 later requests,
+// plus new input written and output. Here: 4 x (context + growth) read, plus new input written and output at opus prices.
+test('a long session (200k context) makes a 15k chunk cheaper as a worker', () => {
+  const p = plan('Model: sonnet\nEstimate: 15000 tokens', 'claude-opus-5-5', [], 200_000)
+  expect(p.there! < p.here!).toBe(true)
+  expect(p.line).toBe('sonnet worker: about $0.11, $0.45 here')
+})
+
+test('a fresh session (20k context) keeps a 2k chunk here', () => {
+  const p = plan('Model: sonnet\nEstimate: 2000 tokens', 'claude-opus-5-5', [], 20_000)
+  expect(p.here! < p.there!).toBe(true)
+  expect(p.line).toMatch(/^cheaper here: /)
 })
 
 test('no estimate or an unknown session model leaves the price out', () => {
@@ -31,7 +46,7 @@ test('no estimate or an unknown session model leaves the price out', () => {
   expect(plan('Estimate: 10 tokens', 'gpt-4', []).family).toBeUndefined()
 })
 
-function engine(on: On) {
+function engine(on: On, context?: number, worker: Record<string, unknown> = { id: 'w1', tokenCount: 75_000 }) {
   const data: Record<string, unknown> = {}
   const toasts: string[] = []
   const asked: (string | undefined)[] = []
@@ -42,11 +57,15 @@ function engine(on: On) {
   on('ui.toast', (_, e) => (toasts.push(String((e as { text?: string }).text)), { value: undefined }))
   on('agent.spawn', (_, e) => (asked.push(e.model), { model: e.model ?? 'inherit', agentId: 'w1' }))
   on('session.repo', () => ({ value: null }))
+  on('session.usage', () => {
+    if (context === undefined) throw new Error('no usage')
+    return { value: { startedAt: 0, context: { tokens: context, window: 1_000_000 }, rateLimits: [] } } as never
+  })
   on('session.cwd', () => ({ value: '/p' }))
   on('fs.read', () => {
     throw new Error('ENOENT') // no rubric
   })
-  on('agent.list', () => ({ value: [{ id: 'w1', tokenCount: 75_000 }] }) as never)
+  on('agent.list', () => ({ value: [worker] }) as never)
   on('agent.report', (_, e) => ({ text: e.text }))
   return { data, toasts, models: asked }
 }
@@ -60,14 +79,31 @@ test('a worker run is priced, warned, recorded and reported back', async ($, on)
   const { data, toasts, models } = engine(on)
   await $.agent.spawn(spawn('Estimate: 20000 tokens'))
   expect(models).toEqual(['haiku'])
-  expect(toasts).toHaveLength(1) // a haiku session doing 20k here beats 70k as a worker
+  expect(toasts).toHaveLength(1) // a haiku session doing 20k here beats 36k as a worker
   const r = await $.agent.report(report)
-  expect(r.text).toBe('Done.\n\n[nibble: estimate 20k, used 75k tokens; cheaper here: about <$0.01 here, $0.01 as a haiku worker]')
+  expect(r.text).toBe('Done.\n\n[nibble: estimate 20k, used 75k tokens; cheaper here: about <$0.01 here, <$0.01 as a haiku worker]')
   expect(data.costs).toEqual([{ family: 'haiku', tokens: 75_000, estimate: 20_000 }])
   expect(data['state:spent']).toEqual([
     { label: '1 worker cost more than doing it here', tokens: 0, note: '+$0.01', flag: true },
     { label: 'worker "d" (haiku)', tokens: 75_000, note: 'est. 20k' },
   ])
+})
+
+test("the session's context size from the engine prices the run", async ($, on) => {
+  switchedOn(on)
+  // Haiku session, 15k chunk: the flat price would warn, but 4 reads of a 400k context here cost more than a worker.
+  const { toasts } = engine(on, 400_000)
+  await $.agent.spawn(spawn('Estimate: 15000 tokens'))
+  expect(toasts).toHaveLength(0)
+  expect((await $.agent.report(report)).text).not.toContain('cheaper here') // the plan itself says the worker wins
+})
+
+test("the worker's real dollar cost, when the engine gives it, decides the receipt row", async ($, on) => {
+  switchedOn(on)
+  const { data } = engine(on, undefined, { id: 'w1', tokenCount: 75_000, cost: { usd: 0.5 } })
+  await $.agent.spawn(spawn('Estimate: 20000 tokens'))
+  await $.agent.report(report)
+  expect((data['state:spent'] as { note?: string }[])[0]?.note).toMatch(/^\+\$0\.(49|50)$/)
 })
 
 test('other agent types pass through untouched', async ($, on) => {

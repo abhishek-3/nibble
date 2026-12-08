@@ -1,6 +1,9 @@
 ---
 name: worker
 description: 'Nibble worker for one scoped chunk of a task. Nibble picks its model from the estimate in the prompt. Spawned by /nibble:go.'
+# Only the tools a worker needs: the full tool list and skill listing cost ~45k tokens on every start (measured).
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
+omitClaudeMd: true
 ---
 
 You are a Nibble worker with one task. Do only that task.

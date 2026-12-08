@@ -6,7 +6,10 @@ export type Store = { get(key: string): Promise<unknown>; set(key: string, value
 
 export type Run = { family: Family; tokens: number; estimate: number } // tokens the run used, tokens we guessed for its work
 
-export const FIRST_GUESS = 50_000 // measured on 2026-12-07: a worker used about this much before starting
+// Measured 2026-12-08 from worker transcripts: ~55k cache-written on request 1, ~21k more on request 2.
+// limit: learned from run tokens minus estimate (below). AgentInfo.usage sums a run's requests per model, so the
+// first request's cache write is not readable; learn from it if the engine ever lists requests one by one.
+export const FIRST_GUESS = 16_000
 export const MIN_RUNS = 3 // runs of one family before its own median replaces the first guess
 const KEEP = 50 // newest runs kept per family
 
