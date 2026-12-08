@@ -23,7 +23,7 @@ const dir = path.join(home, 'nibble')
 const NOT_TEXT = /\.(png|jpe?g|gif|webp|bmp|ico|pdf|ipynb)$/i
 const EDITS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']
 // Key shapes with a fixed prefix and length; a looser pattern would flag ordinary names such as "desk-booking-component".
-const KEY = /AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}|\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}/
+const KEY = /AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}|\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|\bhf_[A-Za-z0-9]{30,}/
 
 const say = extra => process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: event, ...extra } }))
 

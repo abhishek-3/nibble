@@ -18,7 +18,7 @@ const SHORT = /^[A-Za-z0-9]{8}$/ // a shelf folder: the first 8 characters of a 
 const OWN_FILE = /^(index\.json|s-[A-Za-z0-9]{8}-\d+\.txt)$/
 // A result that looks like it holds a key stays in the transcript and is never written to disk.
 // limit: a few common key shapes only; widen with the guards script's key patterns.
-const SECRET = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(sk|pk|rk)-[A-Za-z0-9_-]{20,}|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{30,}|\bxox[abpr]-[A-Za-z0-9-]{10,}|^\s*[A-Z0-9_]*(SECRET|TOKEN|PASSWORD|API_KEY)[A-Z0-9_]*\s*=\s*\S+/m
+const SECRET = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(sk|pk|rk)-[A-Za-z0-9_-]{20,}|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{30,}|\bxox[abpr]-[A-Za-z0-9-]{10,}|\bgithub_pat_[A-Za-z0-9_]{60,}|\bAIza[0-9A-Za-z_-]{35}|\bhf_[A-Za-z0-9]{30,}|^\s*[A-Z0-9_]*(SECRET|TOKEN|PASSWORD|API_KEY)[A-Z0-9_]*\s*=\s*\S+/m
 
 const avoided = atom({ plugin: 'nibble', key: 'avoided' } as const, [] as Row[]) // the band draws it; see band.tsx
 

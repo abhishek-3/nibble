@@ -61,8 +61,10 @@ test('results newer than three prompts stay, and a small saving shelves nothing'
 })
 
 test('a result that looks like it holds a key is never shelved', () => {
-  const env = `${body(100)}\nOPENAI_API_KEY=sk-abcdefghijklmnopqrstuvwxyz123456`
-  expect(plan(transcript(env), 'abcd1234', 0, new Set(), new Map()).shelved).toHaveLength(0)
+  // Fake keys, built from parts so secret scanners do not flag this file.
+  const fakes = ['OPENAI_API_KEY=' + 'sk-' + 'abcdefghijklmnopqrstuvwxyz123456', 'AIza' + 'x'.repeat(35), 'hf_' + 'y'.repeat(32), 'github_pat_' + 'z'.repeat(64)]
+  for (const key of fakes)
+    expect(plan(transcript(`${body(100)}\n${key}`), 'abcd1234', 0, new Set(), new Map()).shelved).toHaveLength(0)
 })
 
 test('a read followed by an edit of that file is marked stale', () => {
