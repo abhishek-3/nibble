@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+
+- `/nibble:go` and the README give the measured worker startup (about 16k tokens), not the old 50k.
+
 ## 1.6.0
 
 - Workers start about 5x lighter: the worker gets only Read, Grep, Glob, Edit, Write, Bash and PowerShell, and skips CLAUDE.md. Measured first request: ~55k tokens before, ~8-10k after.

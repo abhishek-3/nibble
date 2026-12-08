@@ -9,7 +9,7 @@ Nibble prices work before it starts. Follow these steps in order.
 
 1. **Split.** Break the task into chunks. A chunk is one piece of work a single agent can finish: one feature, one fix, one test file.
 2. **Estimate each chunk.** Guess the tokens its own work needs: files to read, code to write, commands to run. A small edit is 5k to 15k. A feature across several files is 30k to 80k.
-3. **Price it.** A worker spends about 50k tokens before it starts on the task (Nibble learns the real figure from past runs). So a chunk is cheaper as a worker only when the cheaper model's price on `estimate + 50k` is lower than this session's price on `estimate`. Haiku costs about a twentieth of Opus per token and Sonnet about half, so a chunk of 20k or less usually stays here, and a chunk of 80k or more usually goes to a worker.
+3. **Price it.** A worker loads about 16k tokens of its own before it starts (Nibble learns the real figure from past runs), while every step done here re-reads this whole session. So small chunks in a fresh session stay here, and in a long session even small chunks are usually cheaper as a worker on a cheaper model. Nibble does the exact sum when the worker starts and warns if here was cheaper.
 4. **Do it or start it.**
    - Cheaper here: do the chunk yourself.
    - Cheaper as a worker: start one agent of type `nibble:worker`. Put `Estimate: <N> tokens` on its own line in the prompt. Add `Model: haiku`, `Model: sonnet` or `Model: opus` only when you know better than Nibble: lookups and mechanical edits suit haiku, normal features suit sonnet, delicate multi-file work suits opus. Without a `Model:` line Nibble picks the cheapest model that is no dearer than this one.
