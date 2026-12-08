@@ -28,11 +28,45 @@ Short answers and cheaper models for subagents are common practice. Nibble's par
 
 Free and open source under the MIT license. Then type `/nibble:go <task>` in any session to switch Nibble on there. From a local copy: `claude --plugin-dir .`
 
-## Commands
+## How Nibble differs from ponytail and savvy-flow
 
-- `/nibble:go <task>` prices the task, does small chunks here, starts workers for big ones, and reviews the result.
-- `/nibble:budget <usd|off>` sets, shows or clears the budget.
-- `/nibble:handoff` writes or updates `HANDOFF.md`.
+They do different jobs and work fine side by side.
+
+- **ponytail** changes how the model writes: the smallest code change and short replies, plus audit and review commands. It saves output tokens. It does not price work or start workers.
+- **savvy-flow** sends each task to a fixed worker tier (Opus at low, medium, high or xhigh effort, or Fable) by how hard the task looks, and shows progress.
+- **Nibble** is about money:
+  1. It prices a chunk before a worker starts: the cost here (every step here re-reads the whole session) against the cost as a worker (its own startup, learned from your past runs).
+  2. It picks the cheapest model no dearer than your session's, across Haiku, Sonnet, Opus and Fable, and warns when doing the chunk here would have been cheaper.
+  3. Every worker report ends with its estimate against the tokens it really used, so the next chunk is priced better.
+  4. The Workers pane shows what each worker saved, and the total for the session.
+  5. Workers start light: only the tools they need, about 12k tokens on their first request instead of about 55k.
+  6. A receipt band above the prompt, an optional budget that never blocks, a shelf for old tool output that `fetch` brings back exact, and guards against wasteful reads and writes that hold a key.
+  7. It does nothing in a session until you type `/nibble:go`.
+
+## How to run Nibble
+
+Type `/nibble:go <task>` first in each session. Until then Nibble stays off, and the other commands only tell you it is off. After that it stays on for the rest of the session. Only you can switch it on: the model cannot start `/nibble:go` by itself.
+
+| Command | Use it when | Example |
+| --- | --- | --- |
+| `/nibble:go <task>` | A task with parts, or a big job in a long session. Nibble prices each chunk and sends it to a cheaper worker when that costs less. | `/nibble:go add a dark mode toggle to the settings page and write its test` |
+| `/nibble:budget <usd\|off>` | You want to stay under a spend limit. You get an advice line at 50% and 85%. Nothing is ever blocked. | `/nibble:budget 2` · `/nibble:budget` (shows spend) · `/nibble:budget off` |
+| `/nibble:eval` | You keep a `.nibble/rubric.md` and want a second model to check a worker's result against it. | `/nibble:eval` |
+| `/nibble:handoff` | You are ending a session and want notes for the next one. It writes `HANDOFF.md`. | `/nibble:handoff stopped at the CSV export bug` |
+
+### Check that it works
+
+In a new session, inside any project folder:
+
+1. Type `/nibble`. The menu lists `/nibble:go`, `/nibble:budget`, `/nibble:eval` and `/nibble:handoff`.
+2. Send:
+   ```
+   /nibble:go Two chunks, start a worker for each: (1) Model: haiku, Estimate: 3000 tokens — list the files in this folder into files.txt. (2) Model: sonnet, Estimate: 5000 tokens — write a one-paragraph summary of README.md into summary.txt.
+   ```
+3. Right after you send it, the band appears above the chatbox with the orange Nib, the spend and the context.
+4. When the workers start, the Workers pane opens on the right with a green Nib for Haiku and a yellow Nib for Sonnet, and the band shows "2 working".
+5. When they finish, each report ends with a line like `[nibble: estimate 3k, used 20k tokens; …]`, and each card in the Workers pane shows what that worker saved.
+6. Send `/nibble:budget 1`. It replies "Budget set to $1.00…".
 
 ## Options
 
