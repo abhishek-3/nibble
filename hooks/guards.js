@@ -16,7 +16,7 @@ try {
 const event = input.hook_event_name
 const tool = input.tool_name
 const args = input.tool_input || {}
-const home = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')
+const home = process.env.CLAUDE_CONFIG_DIR || path.join(process.env.HOME || os.homedir(), '.claude') // same order as gate.ts
 const dir = path.join(home, 'nibble')
 // Off until /nibble:go writes this session's flag file.
 if (!input.session_id || !fs.existsSync(path.join(dir, 'on', path.basename(String(input.session_id))))) process.exit(0)

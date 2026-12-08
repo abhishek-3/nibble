@@ -31,8 +31,9 @@ export const register: Plugin = (on, config) => {
   // /nibble:go switches Nibble on for the rest of this session.
   on('skill.prompt', { skill: /(^|:)go$/ }, async ($, e, next) => {
     if (e.pluginName === 'nibble' && !(await isOn($).catch(() => false))) {
-      await switchOn($).catch(() => undefined)
-      await start($, config)
+      // Never half on: start only once the flag is written, so the hooks and the guards agree.
+      if (await switchOn($).then(() => true, () => false)) await start($, config)
+      else $.ui.toast('nibble: could not switch on (flag file not written)')
     }
     return next(e)
   })

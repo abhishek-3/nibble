@@ -4,7 +4,8 @@
 import type { EngineInterface } from 'claude-code'
 
 export async function homeOf($: EngineInterface): Promise<string> {
-  return (await $.env.get('CLAUDE_CONFIG_DIR')) ?? `${(await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')) ?? ''}/.claude`
+  // || not ??: an empty variable falls through, as it does in guards.js. HOME before USERPROFILE there too.
+  return (await $.env.get('CLAUDE_CONFIG_DIR')) || `${(await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) || ''}/.claude`
 }
 
 const known = new Map<string, boolean>() // session id -> on, so a hook reads the flag file once
