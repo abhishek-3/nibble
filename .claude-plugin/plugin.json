@@ -1,6 +1,6 @@
 {
   "name": "nibble",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "A token accountant for Claude Code: prices a worker before it starts, tracks an optional budget, and shows a receipt of where the tokens went.",
   "author": {
     "name": "Abhishek"

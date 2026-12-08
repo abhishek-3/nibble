@@ -2,7 +2,7 @@
 import { atom, update, read } from 'claude-code'
 import type { AgentInfo, EngineInterface, On, Timer } from 'claude-code'
 
-import { colorOf, elapsed, mascot, meterSvg, modelLine, moodOf, NIBBLE_COLOR, textMascot } from './look'
+import { colorOf, elapsed, mascot, meterSvg, modelLine, moodOf, NIBBLE_COLOR, paneColorOf, textMascot } from './look'
 import { k, money } from './receipt'
 import { isOn } from './gate'
 import type { Priced } from './types'
@@ -93,7 +93,7 @@ export function crew(on: On) {
 
     const card = (a: AgentInfo, i: number) => {
       const mood = moodOf(a.status)
-      const color = colorOf(a.model)
+      const color = paneColorOf(a.model)
       const share = ctxShare(a)
       const end = working(a) ? now : (a.lastRequest?.at ?? now)
       const q = prices[a.id]
@@ -104,7 +104,7 @@ export function crew(on: On) {
       const meta = [...(share !== undefined ? [`ctx ${Math.round(share * 100)}%`] : []), `${k(a.tokenCount)} tok`, ...(a.cost ? [money(a.cost.usd)] : []), elapsed(end - a.startTime)].join('  ·  ')
       return (
         <Box key={a.id} flexDirection="row" alignItems="center" gap={1} paddingY={1}>
-          {Svg ? <Svg source={mascot(mood, color, (i % 4) * 0.15, a.effort)} alt={`${a.description}: ${a.status}`} width={40} height={40} /> : <Text color={color}>{textMascot(mood, t + i)}</Text>}
+          {Svg ? <Svg source={mascot(mood, color, (i % 4) * 0.15, a.effort, false, true)} alt={`${a.description}: ${a.status}`} width={32} height={32} /> : <Text color={color}>{textMascot(mood, t + i)}</Text>}
           <Box flexDirection="column" flexGrow={1} flexShrink={1} gap={0}>
             <Text weight="semibold" wrap="truncate-end">{a.description || a.label}</Text>
             <Text wrap="truncate-end">

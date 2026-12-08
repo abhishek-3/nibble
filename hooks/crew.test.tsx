@@ -109,3 +109,13 @@ test('the pane shows what each priced worker saved against doing it here, and th
     expect(await ui.find({ type: 'Text', text })).toBeTruthy()
   await ui.unmount()
 })
+
+test('pane Nibs wear the matte tennis palette; the band keeps its own colours', async ($, on) => {
+  switchedOn(on)
+  world(on, [agent('w1', 'running', 40_000)])
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as never)
+  const nib = (await ui.findAll({ type: 'Svg' })).map(s => String(s.props.source)).find(s => s.includes('<image'))
+  expect(nib).toContain('id="m115b3b"') // haiku: Wimbledon green
+  expect(nib).toContain('feComponentTransfer')
+  await ui.unmount()
+})

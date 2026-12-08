@@ -14,6 +14,16 @@ export const FAMILY_COLOR: Record<string, string> = {
 }
 export const NIBBLE_COLOR = '#d97757'
 
+// The Workers pane's own palette (tennis colours), drawn matte: Wimbledon green, tennis-ball yellow, clay orange, US Open blue.
+// The band above the prompt keeps FAMILY_COLOR.
+export const PANE_COLOR: Record<string, string> = {
+  haiku: '#115b3b',
+  sonnet: '#cde43a',
+  opus: '#e67e51',
+  fable: '#0e4c92',
+}
+export const paneColorOf = (model: string | undefined): string => PANE_COLOR[familyOf(model ?? '') ?? ''] ?? NIBBLE_COLOR
+
 export const colorOf = (model: string | undefined): string => FAMILY_COLOR[familyOf(model ?? '') ?? ''] ?? NIBBLE_COLOR
 
 // How an agent's status reads as a mood.
@@ -34,17 +44,20 @@ const tint = (hex: string): string => {
   return `${c[0]} 0 0 0 0 0 ${c[1]} 0 0 0 0 0 ${c[2]} 0 0 0 0 0 1 0`
 }
 
+const MATTE = ['R', 'G', 'B'].map(c => `<feFunc${c} type="gamma" amplitude="0.86" exponent="1.3" offset="0"/>`).join('').replace(/^/, '<feComponentTransfer>') + '</feComponentTransfer>'
+
 const FRAME_S = 0.14 // seconds a frame shows: 8 frames make a 1.12 s loop
 
 // Nib, the blocky worker rendered in Blender, tinted to its model's colour.
 // Running (busy, or `running` set by the band while spend rises) plays the loop: toes wiggle,
 // arms swing, eyes glance and blink. Otherwise Nib stands at rest; done adds a tick, failed goes grey
 // with a cross. `delay` (seconds) staggers a row of them.
-export const mascot = (mood: Mood, color: string, delay = 0, effort?: Effort, running = false): string => {
+// `matte` darkens the mid-tones and dulls the plastic's highlights.
+export const mascot = (mood: Mood, color: string, delay = 0, effort?: Effort, running = false, matte = false): string => {
   const set = NIB_FRAMES[faceOf(effort)]
   const moving = mood === 'busy' || running
   const base = mood === 'failed' ? '#9aa0a8' : color
-  const id = `t${base.slice(1)}`
+  const id = `${matte ? 'm' : 't'}${base.slice(1)}`
   const img = (b64: string, cls = '') => `<image${cls ? ` class="${cls}"` : ''} href="data:image/png;base64,${b64}" width="64" height="64"/>`
   const frames = moving
     ? set.loop.map((b, i) => img(b, `f f${i}`)).join('')
@@ -60,7 +73,7 @@ export const mascot = (mood: Mood, color: string, delay = 0, effort?: Effort, ru
     : ''
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">` +
-    `<defs><filter id="${id}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${tint(base)}"/></filter></defs>` +
+    `<defs><filter id="${id}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${tint(base)}"/>${matte ? MATTE : ''}</filter></defs>` +
     css + `<g filter="url(#${id})"${mood === 'asleep' ? ' opacity=".6"' : ''}>${frames}</g>` + badge + `</svg>`
   )
 }
