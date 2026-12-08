@@ -46,7 +46,7 @@ Free and open source under the MIT license. Then type `/nibble:go <task>` in any
 
 ## Status
 
-Version 1.6.0: off until `/nibble:go`. Measured live on 2026-12-08: a worker's first request fell from about 55k tokens to 12k, its later requests from about 78k to 20k, and its cache writes from about 77k to 11k. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. The "cheaper here" line also seen live from a Haiku session. Not yet seen live in the desktop app: the plush Nib in the Workers pane, the agent rows and the band. A command output over 6k tokens keeps its first and last 1.5k tokens; the whole of it goes to the shelf.
+Version 1.6.0: off until `/nibble:go`. Measured live on 2026-12-08: a worker's first request fell from about 55k tokens to 12k, its later requests from about 78k to 20k, and its cache writes from about 77k to 11k. Seen working live on 2026-12-07: a worker priced, with estimate against actual tokens; the budget advice line; a shelved result fetched back exact. The "cheaper here" line also seen live from a Haiku session. Seen live in the desktop app on 2026-12-08: the band and the Workers pane with a Haiku and a Sonnet worker. The app's own Agents list does not show the Nib on its rows. A command output over 6k tokens keeps its first and last 1.5k tokens; the whole of it goes to the shelf.
 
 ## Test
 
